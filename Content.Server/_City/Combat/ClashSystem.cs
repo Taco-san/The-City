@@ -1,6 +1,6 @@
-using System.Diagnostics.CodeAnalysis;
+﻿using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
-using Content.Shared._Limbus.Combat;
+using Content.Shared._City.Combat;
 using Content.Shared.Camera;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
@@ -18,7 +18,7 @@ using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
 
-namespace Content.Server._Limbus.Combat;
+namespace Content.Server._City.Combat;
 
 /// <summary>
 /// Server-authoritative real-time clashing: wind-ups, clash interception, coin rolls and resolution.

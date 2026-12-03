@@ -1,8 +1,8 @@
-using Content.Shared.Damage.Prototypes;
+﻿using Content.Shared.Damage.Prototypes;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
 
-namespace Content.Shared._Limbus.Combat;
+namespace Content.Shared._City.Combat;
 
 /// <summary>
 /// The seven sins used for weapon affinity. Currently informational only.

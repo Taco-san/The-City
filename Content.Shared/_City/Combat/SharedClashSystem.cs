@@ -1,10 +1,10 @@
-using Content.Shared.ActionBlocker;
+﻿using Content.Shared.ActionBlocker;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Movement.Events;
 using Content.Shared.Weapons.Melee.Events;
 using Robust.Shared.Map.Components;
 
-namespace Content.Shared._Limbus.Combat;
+namespace Content.Shared._City.Combat;
 
 /// <summary>
 /// Cancels vanilla melee hits for <see cref="ClashWeaponComponent"/> weapons on both client and server,

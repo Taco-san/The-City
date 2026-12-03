@@ -1,12 +1,12 @@
-using System.Numerics;
+﻿using System.Numerics;
 using Content.Client.Resources;
-using Content.Shared._Limbus.Combat;
+using Content.Shared._City.Combat;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
 using Robust.Shared.Enums;
 using Robust.Shared.Timing;
 
-namespace Content.Client._Limbus.Combat;
+namespace Content.Client._City.Combat;
 
 /// <summary>
 /// Draws the clash above each fighter with a <see cref="ClashRollComponent"/>, round by round:

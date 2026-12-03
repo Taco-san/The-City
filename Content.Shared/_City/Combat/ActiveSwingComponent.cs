@@ -1,7 +1,7 @@
-using Robust.Shared.GameStates;
+﻿using Robust.Shared.GameStates;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
-namespace Content.Shared._Limbus.Combat;
+namespace Content.Shared._City.Combat;
 
 /// <summary>
 /// Added to an attacker while a clash weapon swing is winding up.

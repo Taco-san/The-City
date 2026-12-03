@@ -1,10 +1,10 @@
-using System.Numerics;
-using Content.Shared._Limbus.Combat;
+﻿using System.Numerics;
+using Content.Shared._City.Combat;
 using Robust.Client.Graphics;
 using Robust.Shared.Enums;
 using Robust.Shared.Timing;
 
-namespace Content.Client._Limbus.Combat;
+namespace Content.Client._City.Combat;
 
 /// <summary>
 /// Draws the wind-up telegraph for every entity with <see cref="ActiveSwingComponent"/>:

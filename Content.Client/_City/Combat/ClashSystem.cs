@@ -1,7 +1,7 @@
-using Content.Shared._Limbus.Combat;
+﻿using Content.Shared._City.Combat;
 using Robust.Client.Graphics;
 
-namespace Content.Client._Limbus.Combat;
+namespace Content.Client._City.Combat;
 
 /// <summary>
 /// Client half of the clash system. The shared base predicts the AttemptMeleeEvent cancellation;

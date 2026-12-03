@@ -1,10 +1,10 @@
-using Content.Shared.Damage.Prototypes;
+﻿using Content.Shared.Damage.Prototypes;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
-namespace Content.Shared._Limbus.Combat;
+namespace Content.Shared._City.Combat;
 
 [Serializable, NetSerializable]
 public enum ClashOutcome : byte
