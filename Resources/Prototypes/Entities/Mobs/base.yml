@@ -74,6 +74,9 @@
   - type: DamageOverlay
   - type: RadiationReceiver
   - type: Stamina
+  # City-Start
+  - type: Sanity
+  # City-End
   - type: StunVisuals
   - type: MobState
   - type: MobThresholds

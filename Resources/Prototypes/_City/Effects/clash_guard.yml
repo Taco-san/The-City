@@ -1,0 +1,12 @@
+- type: entity
+  id: CityClashGuardEffect
+  categories: [ HideSpawnMenu ]
+  components:
+    - type: TimedDespawn
+      lifetime: 2.0
+    - type: Sprite
+      drawdepth: Effects
+    - type: EffectVisuals
+    - type: Tag
+      tags:
+        - HideContextMenu

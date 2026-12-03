@@ -1,4 +1,4 @@
-﻿using System.Numerics;
+using System.Numerics;
 using Content.Client.Resources;
 using Content.Shared._City.Combat;
 using Robust.Client.Graphics;
@@ -24,7 +24,7 @@ public sealed partial class ClashRollOverlay : Overlay
     private const float CoinRadius = 8f;
     private const float CoinSpacing = 20f;
     private const float HeadOffset = 48f;
-    private const float SpinSpeed = 18f;
+    private const float CoinFlipsPerRoll = 2.5f;
     private const double LandPopTime = 0.18;
     private const double NumberPopTime = 0.25;
     private const double ShatterTime = 0.35;
@@ -157,8 +157,6 @@ public sealed partial class ClashRollOverlay : Overlay
         var data = roll.Rounds[round];
         var remaining = data.Coins.Count;
         var startX = center.X - (slots - 1) * CoinSpacing / 2;
-        var t = (float) curTime.TotalSeconds;
-        var roundStart = SharedClashSystem.GetRoundStart(roll, round);
         var decideTime = SharedClashSystem.GetRoundDecideTime(roll, round);
 
         // On a lost round, the last remaining coin is the one that breaks.
@@ -194,9 +192,10 @@ public sealed partial class ClashRollOverlay : Overlay
                 continue;
             }
 
-            if (curTime < roundStart)
+            var coinStart = SharedClashSystem.GetCoinStartTime(roll, round, i);
+            if (curTime < coinStart)
             {
-                // Before the first round: coins at rest.
+                // Before this coin's turn (or before the first round): coin waits at rest.
                 DrawCoin(handle, pos, CoinRadius * 0.85f, 1f, HeadsColor.WithAlpha(0.5f), HeadsEdge.WithAlpha(0.7f));
                 continue;
             }
@@ -211,14 +210,13 @@ public sealed partial class ClashRollOverlay : Overlay
                 continue;
             }
 
-            // In the air: spin (squash horizontally) and bob.
-            var phase = MathF.Cos(t * SpinSpeed + i * 1.7f);
+            // In the air: spin (squash horizontally) and bob; spin rate scales with round speed.
+            var airTime = (land - coinStart).TotalSeconds;
+            var flight = airTime > 0 ? Math.Clamp((curTime - coinStart).TotalSeconds / airTime, 0, 1) : 1;
+            var phase = MathF.Cos((float) flight * MathF.Tau * CoinFlipsPerRoll);
             var width = MathF.Max(0.12f, MathF.Abs(phase));
             var face = phase >= 0 ? HeadsColor : TailsColor;
             var edge = phase >= 0 ? HeadsEdge : TailsEdge;
-
-            var airTime = (land - roundStart).TotalSeconds;
-            var flight = airTime > 0 ? Math.Clamp((curTime - roundStart).TotalSeconds / airTime, 0, 1) : 1;
             var bob = (float) Math.Sin(flight * Math.PI) * 12f;
 
             DrawCoin(handle, pos - new Vector2(0, bob), CoinRadius, width, face, edge);

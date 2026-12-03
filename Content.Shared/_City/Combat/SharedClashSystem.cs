@@ -1,4 +1,4 @@
-﻿using Content.Shared.ActionBlocker;
+using Content.Shared.ActionBlocker;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Movement.Events;
 using Content.Shared.Weapons.Melee.Events;
@@ -25,22 +25,29 @@ public abstract partial class SharedClashSystem : EntitySystem
     /// </summary>
     public static readonly Angle ClashArc = Angle.FromDegrees(90);
 
-    // Clash round pacing. A round is: coins spin -> coins land one after another -> result shown (hold).
+    // Clash round pacing. A round is: coins roll sequentially left-to-right (slow at first, faster each round)
+    // -> fixed result hold after the last coin lands.
 
     /// <summary>
-    /// How long all coins spin before the first one lands.
+    /// How long a single coin takes to roll on the first round (round 0).
     /// </summary>
-    public static readonly TimeSpan RoundSpinTime = TimeSpan.FromSeconds(0.35);
+    public static readonly TimeSpan InitialCoinRollDuration = TimeSpan.FromSeconds(0.55);
 
     /// <summary>
-    /// Delay between consecutive coins landing within a round.
+    /// Minimum duration to roll a single coin once a clash reaches peak speed.
     /// </summary>
-    public static readonly TimeSpan CoinLandStagger = TimeSpan.FromSeconds(0.12);
+    public static readonly TimeSpan MinCoinRollDuration = TimeSpan.FromSeconds(0.12);
 
     /// <summary>
-    /// How long a round's result is shown (and the loser's coin breaks) before the next round starts.
+    /// Per-round multiplier applied to coin roll duration so longer clashes accelerate progressively.
     /// </summary>
-    public static readonly TimeSpan RoundResultHold = TimeSpan.FromSeconds(0.55);
+    public const double RoundSpeedupFactor = 0.78;
+
+    /// <summary>
+    /// Fixed time a round's result is shown (and the loser's coin breaks) after the last coin lands.
+    /// Always constant regardless of how fast coins roll.
+    /// </summary>
+    public static readonly TimeSpan RoundResultHold = TimeSpan.FromSeconds(0.75);
 
     public override void Initialize()
     {
@@ -110,37 +117,62 @@ public abstract partial class SharedClashSystem : EntitySystem
 
     #region Clash roll helpers
 
-    // All round timing is derived from StartTime + MaxCoins, which are identical on both fighters' components,
-    // so both sides (and client/server) stay in lockstep.
+    // All round timing is derived from StartTime + each round's RoundMaxCoins, which are identical on both fighters'
+    // components, so both sides (and client/server) stay in lockstep.
+
+    public static TimeSpan GetCoinRollDuration(int round)
+    {
+        var seconds = Math.Max(
+            MinCoinRollDuration.TotalSeconds,
+            InitialCoinRollDuration.TotalSeconds * Math.Pow(RoundSpeedupFactor, Math.Max(0, round)));
+        return TimeSpan.FromSeconds(seconds);
+    }
 
     /// <summary>
     /// Time from a round's start until its last possible coin lands and the result is decided.
     /// </summary>
-    public static TimeSpan GetRoundDecideOffset(ClashRollComponent roll)
+    public static TimeSpan GetRoundDecideOffset(ClashRollComponent roll, int round)
     {
-        return RoundSpinTime + CoinLandStagger * Math.Max(0, roll.MaxCoins - 1);
+        if (round < 0 || round >= roll.Rounds.Count)
+            return TimeSpan.Zero;
+
+        var roundCoins = Math.Max(0, roll.Rounds[round].RoundMaxCoins);
+        return GetCoinRollDuration(round) * roundCoins;
     }
 
     /// <summary>
     /// Full length of one round including the result hold.
     /// </summary>
-    public static TimeSpan GetRoundDuration(ClashRollComponent roll)
+    public static TimeSpan GetRoundDuration(ClashRollComponent roll, int round)
     {
-        return GetRoundDecideOffset(roll) + RoundResultHold;
+        return GetRoundDecideOffset(roll, round) + RoundResultHold;
     }
 
     /// <summary>
-    /// Total clash length for <paramref name="roundCount"/> rounds with <paramref name="maxCoins"/> coin slots.
+    /// Total clash length across all rounds using each round's coin count and acceleration.
     /// </summary>
-    public static TimeSpan GetClashDuration(int roundCount, int maxCoins)
+    public static TimeSpan GetClashDuration(IReadOnlyList<ClashRound> rounds)
     {
-        var round = RoundSpinTime + CoinLandStagger * Math.Max(0, maxCoins - 1) + RoundResultHold;
-        return round * roundCount;
+        var total = TimeSpan.Zero;
+        for (var i = 0; i < rounds.Count; i++)
+        {
+            var roundCoins = Math.Max(0, rounds[i].RoundMaxCoins);
+            total += GetCoinRollDuration(i) * roundCoins + RoundResultHold;
+        }
+
+        return total;
     }
 
     public static TimeSpan GetRoundStart(ClashRollComponent roll, int round)
     {
-        return roll.StartTime + GetRoundDuration(roll) * round;
+        var start = roll.StartTime;
+        var limit = Math.Min(round, roll.Rounds.Count);
+        for (var i = 0; i < limit; i++)
+        {
+            start += GetRoundDuration(roll, i);
+        }
+
+        return start;
     }
 
     /// <summary>
@@ -148,12 +180,17 @@ public abstract partial class SharedClashSystem : EntitySystem
     /// </summary>
     public static TimeSpan GetRoundDecideTime(ClashRollComponent roll, int round)
     {
-        return GetRoundStart(roll, round) + GetRoundDecideOffset(roll);
+        return GetRoundStart(roll, round) + GetRoundDecideOffset(roll, round);
+    }
+
+    public static TimeSpan GetCoinStartTime(ClashRollComponent roll, int round, int coin)
+    {
+        return GetRoundStart(roll, round) + GetCoinRollDuration(round) * coin;
     }
 
     public static TimeSpan GetCoinLandTime(ClashRollComponent roll, int round, int coin)
     {
-        return GetRoundStart(roll, round) + RoundSpinTime + CoinLandStagger * coin;
+        return GetCoinStartTime(roll, round, coin) + GetCoinRollDuration(round);
     }
 
     /// <summary>
@@ -164,12 +201,18 @@ public abstract partial class SharedClashSystem : EntitySystem
         if (roll.Rounds.Count == 0)
             return -1;
 
-        var duration = GetRoundDuration(roll);
-        if (now <= roll.StartTime || duration <= TimeSpan.Zero)
+        if (now <= roll.StartTime)
             return 0;
 
-        var index = (int) ((now - roll.StartTime) / duration);
-        return Math.Clamp(index, 0, roll.Rounds.Count - 1);
+        var roundEnd = roll.StartTime;
+        for (var i = 0; i < roll.Rounds.Count; i++)
+        {
+            roundEnd += GetRoundDuration(roll, i);
+            if (now < roundEnd)
+                return i;
+        }
+
+        return roll.Rounds.Count - 1;
     }
 
     /// <summary>

@@ -1,0 +1,34 @@
+- type: alertCategory
+  id: CitySanity
+
+- type: alert
+  id: CitySanity
+  category: CitySanity
+  icons:
+  - sprite: /Textures/_City/Interface/Alerts/sanity.rsi
+    state: bg
+  alertViewEntity: CityAlertSanitySpriteView
+  name: city-alerts-sanity-name
+  description: city-alerts-sanity-desc
+
+- type: entity
+  id: CityAlertSanitySpriteView
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SanityAlertSprite
+  - type: Sprite
+    sprite: /Textures/_City/Interface/Alerts/sanity.rsi
+    layers:
+    - map: [ "enum.AlertVisualLayers.Base" ]
+      state: bg
+    - map: [ "frame" ]
+      state: frame
+    - map: [ "glyph0" ]
+      state: "0"
+      visible: false
+    - map: [ "glyph1" ]
+      state: "0"
+      visible: false
+    - map: [ "glyph2" ]
+      state: "0"
+      visible: false

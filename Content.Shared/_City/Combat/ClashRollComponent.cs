@@ -1,4 +1,4 @@
-﻿using Content.Shared.Damage.Prototypes;
+using Content.Shared.Damage.Prototypes;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
@@ -32,6 +32,12 @@ public sealed partial class ClashRound
 
     [DataField]
     public ClashOutcome Outcome;
+
+    /// <summary>
+    /// Larger of both fighters' remaining coin counts in this round. Identical on both components so rounds stay in sync.
+    /// </summary>
+    [DataField]
+    public int RoundMaxCoins;
 }
 
 /// <summary>
@@ -46,6 +52,12 @@ public sealed partial class ClashRollComponent : Component
     [DataField, AutoNetworkedField]
     public EntityUid Opponent;
 
+    /// <summary>
+    /// The weapon used by this fighter when the clash began.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public EntityUid Weapon;
+
     [DataField, AutoNetworkedField]
     public int BasePower;
 
@@ -57,12 +69,6 @@ public sealed partial class ClashRollComponent : Component
     /// </summary>
     [DataField, AutoNetworkedField]
     public int StartCoins;
-
-    /// <summary>
-    /// The larger of both fighters' <see cref="StartCoins"/>. Identical on both components so rounds stay in sync.
-    /// </summary>
-    [DataField, AutoNetworkedField]
-    public int MaxCoins;
 
     [DataField, AutoNetworkedField]
     public List<ClashRound> Rounds = new();

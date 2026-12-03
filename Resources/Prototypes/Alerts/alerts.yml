@@ -5,6 +5,9 @@
   id: BaseAlertOrder
   order:
     - category: Health
+    # City-Start
+    - category: CitySanity
+    # City-End
     - category: Stamina
     - alertType: SuitPower
     - category: Internals
