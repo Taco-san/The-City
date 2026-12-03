@@ -1,0 +1,115 @@
+using Content.Shared.Damage.Prototypes;
+using Robust.Shared.GameStates;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization;
+using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
+
+namespace Content.Shared._Limbus.Combat;
+
+[Serializable, NetSerializable]
+public enum ClashOutcome : byte
+{
+    Tie,
+    Win,
+    Lose,
+}
+
+/// <summary>
+/// One round of a clash from one fighter's point of view: every remaining coin is flipped,
+/// and whoever has the lower power loses a coin.
+/// </summary>
+[DataDefinition, Serializable, NetSerializable]
+public sealed partial class ClashRound
+{
+    /// <summary>
+    /// Coin results this round, one per remaining coin. True = heads.
+    /// </summary>
+    [DataField]
+    public List<bool> Coins = new();
+
+    [DataField]
+    public int Power;
+
+    [DataField]
+    public ClashOutcome Outcome;
+}
+
+/// <summary>
+/// Added to both fighters while a clash plays out. The server rolls every round up front, then the rounds play
+/// back on a fixed schedule (see <see cref="SharedClashSystem"/> timing helpers) so the client can animate them.
+/// Each round, the loser loses a coin. A fighter who loses with no coins to spare loses the clash outright.
+/// Fighters are rooted until <see cref="ResolveTime"/>, when the server applies the final result.
+/// </summary>
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
+public sealed partial class ClashRollComponent : Component
+{
+    [DataField, AutoNetworkedField]
+    public EntityUid Opponent;
+
+    [DataField, AutoNetworkedField]
+    public int BasePower;
+
+    [DataField, AutoNetworkedField]
+    public int CoinPower;
+
+    /// <summary>
+    /// Coins this fighter entered the clash with.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public int StartCoins;
+
+    /// <summary>
+    /// The larger of both fighters' <see cref="StartCoins"/>. Identical on both components so rounds stay in sync.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public int MaxCoins;
+
+    [DataField, AutoNetworkedField]
+    public List<ClashRound> Rounds = new();
+
+    /// <summary>
+    /// Overall clash result from this fighter's point of view.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public ClashOutcome FinalOutcome;
+
+    /// <summary>
+    /// When the first round starts.
+    /// </summary>
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoNetworkedField, AutoPausedField]
+    public TimeSpan StartTime;
+
+    /// <summary>
+    /// When the server applies the final result.
+    /// </summary>
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoNetworkedField, AutoPausedField]
+    public TimeSpan ResolveTime;
+
+    /// <summary>
+    /// The fighter whose swing triggered the clash. Only the initiator's component drives round and final
+    /// resolution. Server-only.
+    /// </summary>
+    [ViewVariables]
+    public bool Initiator;
+
+    /// <summary>
+    /// Damage type this fighter deals if they win. Server-only.
+    /// </summary>
+    [ViewVariables]
+    public ProtoId<DamageTypePrototype> DamageType = "Slash";
+
+    /// <summary>
+    /// Rounds whose result (push/step) the server has applied. Server-only.
+    /// </summary>
+    [ViewVariables]
+    public int ProcessedRounds;
+
+    /// <summary>
+    /// Coin-land sound cursor (round, coin). Server-only.
+    /// </summary>
+    [ViewVariables]
+    public int SoundRound;
+
+    [ViewVariables]
+    public int SoundCoin;
+}

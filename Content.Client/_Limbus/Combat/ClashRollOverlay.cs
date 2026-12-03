@@ -1,0 +1,254 @@
+using System.Numerics;
+using Content.Client.Resources;
+using Content.Shared._Limbus.Combat;
+using Robust.Client.Graphics;
+using Robust.Client.ResourceManagement;
+using Robust.Shared.Enums;
+using Robust.Shared.Timing;
+
+namespace Content.Client._Limbus.Combat;
+
+/// <summary>
+/// Draws the clash above each fighter with a <see cref="ClashRollComponent"/>, round by round:
+/// remaining coins spin and land on heads (gold) or tails (grey), a running power number counts up,
+/// and when a round is decided the loser's last coin shatters. Broken coins stay as dark empty slots.
+/// </summary>
+public sealed partial class ClashRollOverlay : Overlay
+{
+    [Dependency] private IEntityManager _entManager = default!;
+    [Dependency] private IGameTiming _timing = default!;
+    private readonly SharedTransformSystem _transform;
+    private readonly Font _powerFont;
+    private readonly Font _smallFont;
+
+    private const float CoinRadius = 8f;
+    private const float CoinSpacing = 20f;
+    private const float HeadOffset = 48f;
+    private const float SpinSpeed = 18f;
+    private const double LandPopTime = 0.18;
+    private const double NumberPopTime = 0.25;
+    private const double ShatterTime = 0.35;
+    private const int CircleSegments = 20;
+
+    private static readonly Color HeadsColor = Color.FromHex("#f2c14e");
+    private static readonly Color HeadsEdge = Color.FromHex("#8a6411");
+    private static readonly Color TailsColor = Color.FromHex("#5a5a66");
+    private static readonly Color TailsEdge = Color.FromHex("#2a2a30");
+    private static readonly Color BrokenColor = Color.FromHex("#3a1f1f").WithAlpha(0.6f);
+    private static readonly Color BrokenEdge = Color.FromHex("#a33a3a").WithAlpha(0.7f);
+    private static readonly Color ShatterColor = Color.FromHex("#ff4a4a");
+    private static readonly Color RollingColor = Color.White;
+    private static readonly Color WinColor = Color.FromHex("#ffd34d");
+    private static readonly Color LoseColor = Color.FromHex("#d9534f");
+    private static readonly Color TieColor = Color.FromHex("#7fc8ff");
+    private static readonly Color LabelColor = Color.White.WithAlpha(0.75f);
+
+    private readonly Vector2[] _fan = new Vector2[CircleSegments + 2];
+    private readonly Vector2[] _ring = new Vector2[CircleSegments + 1];
+
+    public override OverlaySpace Space => OverlaySpace.ScreenSpace;
+
+    public ClashRollOverlay()
+    {
+        IoCManager.InjectDependencies(this);
+        _transform = _entManager.System<SharedTransformSystem>();
+
+        var cache = IoCManager.Resolve<IResourceCache>();
+        _powerFont = cache.GetFont("/Fonts/NotoSans/NotoSans-Bold.ttf", 20);
+        _smallFont = cache.GetFont("/Fonts/NotoSans/NotoSans-Bold.ttf", 11);
+    }
+
+    protected override void Draw(in OverlayDrawArgs args)
+    {
+        if (args.ViewportControl == null)
+            return;
+
+        var handle = args.ScreenHandle;
+        var curTime = _timing.CurTime;
+        var query = _entManager.EntityQueryEnumerator<ClashRollComponent, TransformComponent>();
+
+        while (query.MoveNext(out _, out var roll, out var xform))
+        {
+            if (xform.MapID != args.MapId)
+                continue;
+
+            var round = SharedClashSystem.GetCurrentRound(roll, curTime);
+            if (round < 0)
+                continue;
+
+            var screenPos = args.ViewportControl.WorldToScreen(_transform.GetWorldPosition(xform));
+            var anchor = screenPos - new Vector2(0, HeadOffset);
+            var decided = curTime >= SharedClashSystem.GetRoundDecideTime(roll, round);
+
+            DrawPower(handle, anchor, roll, round, decided, curTime);
+            DrawCoins(handle, anchor + new Vector2(0, 16), roll, round, decided, curTime);
+        }
+    }
+
+    private void DrawPower(DrawingHandleScreen handle, Vector2 anchor, ClashRollComponent roll, int round, bool decided, TimeSpan curTime)
+    {
+        var data = roll.Rounds[round];
+        var power = SharedClashSystem.GetRunningPower(roll, round, curTime);
+        var color = RollingColor;
+        var label = power.ToString();
+        var scale = 1f;
+
+        if (decided)
+        {
+            (color, label) = data.Outcome switch
+            {
+                ClashOutcome.Win => (WinColor, $"{power}!"),
+                ClashOutcome.Lose => (LoseColor, power.ToString()),
+                _ => (TieColor, $"{power}="),
+            };
+
+            if (data.Outcome == ClashOutcome.Win)
+                scale += 0.2f;
+        }
+        else
+        {
+            // Pop the number when the most recently landed coin was heads.
+            for (var i = data.Coins.Count - 1; i >= 0; i--)
+            {
+                var land = SharedClashSystem.GetCoinLandTime(roll, round, i);
+                if (curTime < land)
+                    continue;
+
+                var since = (curTime - land).TotalSeconds;
+                if (data.Coins[i] && since < NumberPopTime)
+                    scale += 0.45f * (float) (1 - since / NumberPopTime);
+                break;
+            }
+        }
+
+        var dims = handle.GetDimensions(_powerFont, label, scale);
+        handle.DrawString(_powerFont, anchor - new Vector2(dims.X / 2, dims.Y), label, scale, color);
+
+        // Per-coin power hint, e.g. "+3".
+        handle.DrawString(_smallFont, anchor + new Vector2(dims.X / 2 + 4, -dims.Y + 2), $"+{roll.CoinPower}", 1f, HeadsColor.WithAlpha(0.8f));
+
+        // Round counter, or the final verdict once the last round is decided.
+        var isLast = round == roll.Rounds.Count - 1;
+        string caption;
+        if (decided && isLast)
+        {
+            caption = roll.FinalOutcome switch
+            {
+                ClashOutcome.Win => Loc.GetString("limbus-clash-overlay-victory"),
+                ClashOutcome.Lose => Loc.GetString("limbus-clash-overlay-defeat"),
+                _ => Loc.GetString("limbus-clash-overlay-draw"),
+            };
+        }
+        else
+        {
+            caption = Loc.GetString("limbus-clash-overlay-round", ("round", round + 1));
+        }
+
+        var captionDims = handle.GetDimensions(_smallFont, caption, 1f);
+        handle.DrawString(_smallFont, anchor - new Vector2(captionDims.X / 2, dims.Y + captionDims.Y), caption, 1f, LabelColor);
+    }
+
+    private void DrawCoins(DrawingHandleScreen handle, Vector2 center, ClashRollComponent roll, int round, bool decided, TimeSpan curTime)
+    {
+        var slots = roll.StartCoins;
+        if (slots == 0)
+            return;
+
+        var data = roll.Rounds[round];
+        var remaining = data.Coins.Count;
+        var startX = center.X - (slots - 1) * CoinSpacing / 2;
+        var t = (float) curTime.TotalSeconds;
+        var roundStart = SharedClashSystem.GetRoundStart(roll, round);
+        var decideTime = SharedClashSystem.GetRoundDecideTime(roll, round);
+
+        // On a lost round, the last remaining coin is the one that breaks.
+        var breaking = decided && data.Outcome == ClashOutcome.Lose ? remaining - 1 : -1;
+
+        for (var i = 0; i < slots; i++)
+        {
+            var pos = new Vector2(startX + i * CoinSpacing, center.Y);
+
+            // Coins lost in earlier rounds.
+            if (i >= remaining)
+            {
+                DrawBrokenSlot(handle, pos);
+                continue;
+            }
+
+            if (i == breaking)
+            {
+                var since = (curTime - decideTime).TotalSeconds;
+                if (since < ShatterTime)
+                {
+                    // Flash red and expand, then fade into a broken slot.
+                    var k = (float) (since / ShatterTime);
+                    var color = Color.InterpolateBetween(ShatterColor, ShatterColor.WithAlpha(0f), k);
+                    DrawCoin(handle, pos, CoinRadius * (1f + 0.8f * k), 1f, color, color);
+                    DrawCrack(handle, pos, CoinRadius * (1f + 0.4f * k), ShatterColor.WithAlpha(1f - k));
+                }
+                else
+                {
+                    DrawBrokenSlot(handle, pos);
+                }
+
+                continue;
+            }
+
+            if (curTime < roundStart)
+            {
+                // Before the first round: coins at rest.
+                DrawCoin(handle, pos, CoinRadius * 0.85f, 1f, HeadsColor.WithAlpha(0.5f), HeadsEdge.WithAlpha(0.7f));
+                continue;
+            }
+
+            var land = SharedClashSystem.GetCoinLandTime(roll, round, i);
+            if (curTime >= land)
+            {
+                var since = (curTime - land).TotalSeconds;
+                var pop = since < LandPopTime ? 1f + 0.5f * (float) (1 - since / LandPopTime) : 1f;
+                var heads = data.Coins[i];
+                DrawCoin(handle, pos, CoinRadius * pop, 1f, heads ? HeadsColor : TailsColor, heads ? HeadsEdge : TailsEdge);
+                continue;
+            }
+
+            // In the air: spin (squash horizontally) and bob.
+            var phase = MathF.Cos(t * SpinSpeed + i * 1.7f);
+            var width = MathF.Max(0.12f, MathF.Abs(phase));
+            var face = phase >= 0 ? HeadsColor : TailsColor;
+            var edge = phase >= 0 ? HeadsEdge : TailsEdge;
+
+            var airTime = (land - roundStart).TotalSeconds;
+            var flight = airTime > 0 ? Math.Clamp((curTime - roundStart).TotalSeconds / airTime, 0, 1) : 1;
+            var bob = (float) Math.Sin(flight * Math.PI) * 12f;
+
+            DrawCoin(handle, pos - new Vector2(0, bob), CoinRadius, width, face, edge);
+        }
+    }
+
+    private void DrawBrokenSlot(DrawingHandleScreen handle, Vector2 pos)
+    {
+        DrawCoin(handle, pos, CoinRadius * 0.8f, 1f, BrokenColor, BrokenEdge);
+        DrawCrack(handle, pos, CoinRadius * 0.6f, BrokenEdge);
+    }
+
+    private static void DrawCrack(DrawingHandleScreen handle, Vector2 pos, float size, Color color)
+    {
+        handle.DrawLine(pos + new Vector2(-size, -size), pos + new Vector2(size, size), color);
+        handle.DrawLine(pos + new Vector2(-size, size), pos + new Vector2(size, -size), color);
+    }
+
+    private void DrawCoin(DrawingHandleScreen handle, Vector2 center, float radius, float widthScale, Color fill, Color edge)
+    {
+        _fan[0] = center;
+        for (var i = 0; i <= CircleSegments; i++)
+        {
+            var angle = i * MathF.Tau / CircleSegments;
+            var point = center + new Vector2(MathF.Cos(angle) * radius * widthScale, MathF.Sin(angle) * radius);
+            _fan[i + 1] = point;
+            _ring[i] = point;
+        }
+
+        handle.DrawPrimitives(DrawPrimitiveTopology.TriangleFan, _fan, fill);
+        handle.DrawPrimitives(DrawPrimitiveTopology.LineStrip, _ring, edge);
+    }
+}

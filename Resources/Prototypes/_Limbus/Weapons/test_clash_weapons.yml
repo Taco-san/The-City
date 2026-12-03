@@ -1,0 +1,43 @@
+# Test weapon for the real-time clash system. Reuses the machete sprite.
+- type: entity
+  name: clash test blade
+  parent: BaseSword
+  id: LimbusTestClashBlade
+  description: A plain workshop blade used to test clashing.
+  components:
+  - type: Sprite
+    sprite: Objects/Weapons/Melee/machete.rsi
+  - type: MeleeWeapon
+    damage:
+      types:
+        Slash: 15
+    soundHit:
+      path: /Audio/Weapons/bladeslice.ogg
+  - type: Item
+    storedSprite:
+      state: storage
+      sprite: Objects/Weapons/Melee/machete.rsi
+    shape:
+    - 0,0,0,2
+  - type: ClashWeapon
+    basePower: 4
+    coinPower: 3
+    coinCount: 2
+    windupDuration: 10 # TESTING: long wind-up so one person can swing from both bodies. Spec default is 0.45.
+    sinAffinity: Wrath
+    clashDamageType: Slash
+
+# Multi-coin test weapon: low base power, many coins. Swingy - range 2 to 14 vs the test blade's 4 to 10.
+- type: entity
+  name: multi-coin test blade
+  parent: Katana
+  id: LimbusTestMultiCoinBlade
+  description: A blade whose strikes live or die on luck.
+  components:
+  - type: ClashWeapon
+    basePower: 2
+    coinPower: 3
+    coinCount: 4
+    windupDuration: 10 # TESTING: long wind-up so one person can swing from both bodies. Spec default is 0.45.
+    sinAffinity: Envy
+    clashDamageType: Slash

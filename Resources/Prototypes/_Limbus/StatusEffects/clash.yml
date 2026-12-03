@@ -1,0 +1,4 @@
+- type: entity
+  parent: StatusEffectSlowdown
+  id: LimbusClashStaggerStatusEffect
+  name: clash stagger

@@ -1,0 +1,11 @@
+limbus-clash-windup = {CAPITALIZE(THE($user))} winds up a strike!
+limbus-clash-miss = Your strike hits nothing.
+limbus-clash-strike-lands = Strike lands!
+limbus-clash-start = CLASH!
+limbus-clash-overlay-round = CLASH {$round}
+limbus-clash-overlay-victory = VICTORY
+limbus-clash-overlay-defeat = DEFEAT
+limbus-clash-overlay-draw = DRAW
+limbus-clash-tie = Tie! ({$roll})
+limbus-clash-win = Clash won! ({$roll})
+limbus-clash-lose = Clash lost! ({$roll})
