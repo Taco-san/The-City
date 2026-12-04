@@ -647,3 +647,9 @@ binds:
   type: State
   key: MouseRight
   canFocus: true
+# City-Start
+- function: CitySwitchClashStance
+  type: State
+  key: Space
+  priority: -1
+# City-End

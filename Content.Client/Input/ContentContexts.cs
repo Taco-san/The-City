@@ -1,4 +1,7 @@
 using Content.Shared.Input;
+// City-Start
+using Content.Shared._City.Input;
+// City-End
 using Robust.Shared.Input;
 
 namespace Content.Client.Input
@@ -107,7 +110,10 @@ namespace Content.Client.Input
                 ContentKeyFunctions.ArcadeRight,
                 ContentKeyFunctions.Arcade1,
                 ContentKeyFunctions.Arcade2,
-                ContentKeyFunctions.Arcade3
+                ContentKeyFunctions.Arcade3,
+                // City-Start
+                CityKeyFunctions.SwitchClashStance,
+                // City-End
             ];
 
             foreach (var keyFunction in sharedKeyFunctions)

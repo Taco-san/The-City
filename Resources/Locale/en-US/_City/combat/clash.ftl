@@ -12,3 +12,13 @@ limbus-clash-lose = Clash lost! ({$roll})
 city-clash-overlay-damage = DAMAGE
 city-clash-win-damage = Clash won! ({$damage} dmg)
 city-clash-lose-damage = Clash lost! ({$damage} dmg)
+ui-options-function-city-switch-clash-stance = Switch weapon stance
+city-stance-stabbing = Stabbing
+city-stance-swinging = Swinging
+city-clash-hud-stance = {$stance}
+city-clash-hud-key-hint = [{$key}]
+city-clash-hud-base = Base {$value}
+city-clash-hud-coin = Coin +{$value}
+city-clash-hud-max-coins = Coins {$value}
+city-clash-examine-stance = Stance: [color=#f2c14e]{$stance}[/color]
+city-clash-examine-stats = Clash Power: Base [color=white]{$base}[/color] | Coin [color=#f2c14e]+{$coin}[/color] | Coins [color=white]{$coins}[/color]

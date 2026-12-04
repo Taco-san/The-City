@@ -45,6 +45,7 @@ public sealed partial class ClashSystem : SharedClashSystem
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedCameraRecoilSystem _recoil = default!;
     [Dependency] private SanitySystem _sanity = default!;
+    [Dependency] private SharedClashStanceSystem _stances = default!;
 
     public const int MinClashSpChange = 5;
     public const int MaxClashSpChange = 10;
@@ -107,10 +108,11 @@ public sealed partial class ClashSystem : SharedClashSystem
             return;
         }
 
+        var stats = _stances.GetEffectiveStats(weapon.Owner, weapon.Comp);
         var swing = EnsureComp<ActiveSwingComponent>(user);
         swing.Weapon = weapon;
         swing.StartTime = _timing.CurTime;
-        swing.EndTime = _timing.CurTime + weapon.Comp.WindupDuration;
+        swing.EndTime = _timing.CurTime + stats.WindupDuration;
         swing.Direction = direction;
         swing.Clashed = false;
         Dirty(user, swing);
@@ -405,13 +407,16 @@ public sealed partial class ClashSystem : SharedClashSystem
         _sanity.MarkInCombat(attacker);
         _sanity.MarkInCombat(defender);
 
+        var attackerStats = _stances.GetEffectiveStats(attackerWeapon.Owner, attackerWeapon.Comp);
+        var defenderStats = _stances.GetEffectiveStats(defenderSwing.Weapon, defenderWeaponComp);
+
         var attackerRounds = new List<ClashRound>();
         var defenderRounds = new List<ClashRound>();
         var attackerFinal = SimulateClash(
             attacker,
-            attackerWeapon.Comp,
+            attackerStats,
             defender,
-            defenderWeaponComp,
+            defenderStats,
             attackerRounds,
             defenderRounds,
             out var attackerRemaining,
@@ -428,12 +433,12 @@ public sealed partial class ClashSystem : SharedClashSystem
         if (attackerFinal != ClashOutcome.Tie)
         {
             var attackerWon = attackerFinal == ClashOutcome.Win;
-            var (winner, winnerWeaponEntity, winnerWeapon, loser, remainingCoins) = attackerWon
-                ? (attacker, attackerWeapon.Owner, attackerWeapon.Comp, defender, attackerRemaining)
-                : (defender, defenderSwing.Weapon, defenderWeaponComp, attacker, defenderRemaining);
+            var (winner, winnerWeaponEntity, winnerStats, loser, remainingCoins) = attackerWon
+                ? (attacker, attackerWeapon.Owner, attackerStats, defender, attackerRemaining)
+                : (defender, defenderSwing.Weapon, defenderStats, attacker, defenderRemaining);
 
-            var maxDamage = ResolveWeaponMaxDamage(winner, winnerWeaponEntity, winnerWeapon);
-            CalculateClashDamageBreakdown(maxDamage, winnerWeapon.BasePower, winnerWeapon.CoinCount, out var damageBase, out var damagePerCoin);
+            var maxDamage = ResolveWeaponMaxDamage(winner, winnerWeaponEntity, winnerStats);
+            CalculateClashDamageBreakdown(maxDamage, winnerStats.BasePower, winnerStats.CoinCount, out var damageBase, out var damagePerCoin);
             var damageCoins = RollDamageCoins(winner, loser, remainingCoins);
             damageRollCount = damageCoins.Count;
 
@@ -458,7 +463,7 @@ public sealed partial class ClashSystem : SharedClashSystem
             attacker,
             defender,
             attackerWeapon.Owner,
-            attackerWeapon.Comp,
+            attackerStats,
             attackerRounds,
             attackerFinal,
             attackerDamageCoins,
@@ -472,7 +477,7 @@ public sealed partial class ClashSystem : SharedClashSystem
             defender,
             attacker,
             defenderSwing.Weapon,
-            defenderWeaponComp,
+            defenderStats,
             defenderRounds,
             Invert(attackerFinal),
             defenderDamageCoins,
@@ -501,22 +506,22 @@ public sealed partial class ClashSystem : SharedClashSystem
     /// <returns>The final outcome from the attacker's point of view.</returns>
     private ClashOutcome SimulateClash(
         EntityUid attacker,
-        ClashWeaponComponent attackerWeapon,
+        EffectiveClashStats attackerStats,
         EntityUid defender,
-        ClashWeaponComponent defenderWeapon,
+        EffectiveClashStats defenderStats,
         List<ClashRound> attackerRounds,
         List<ClashRound> defenderRounds,
         out int attackerRemainingCoins,
         out int defenderRemainingCoins)
     {
-        var attackerCoins = attackerWeapon.CoinCount;
-        var defenderCoins = defenderWeapon.CoinCount;
+        var attackerCoins = attackerStats.CoinCount;
+        var defenderCoins = defenderStats.CoinCount;
         var ties = 0;
 
         for (var i = 0; i < MaxRounds; i++)
         {
-            var a = RollRound(attacker, defender, attackerWeapon, attackerCoins);
-            var d = RollRound(defender, attacker, defenderWeapon, defenderCoins);
+            var a = RollRound(attacker, defender, attackerStats, attackerCoins);
+            var d = RollRound(defender, attacker, defenderStats, defenderCoins);
             var roundMaxCoins = Math.Max(a.Coins.Count, d.Coins.Count);
             a.RoundMaxCoins = roundMaxCoins;
             d.RoundMaxCoins = roundMaxCoins;
@@ -574,10 +579,10 @@ public sealed partial class ClashSystem : SharedClashSystem
         return ClashOutcome.Tie;
     }
 
-    private DamageSpecifier ResolveWeaponMaxDamage(EntityUid user, EntityUid weaponEntity, ClashWeaponComponent weapon)
+    private DamageSpecifier ResolveWeaponMaxDamage(EntityUid user, EntityUid weaponEntity, EffectiveClashStats stats)
     {
-        if (!weapon.MaxDamage.Empty && weapon.MaxDamage.AnyPositive())
-            return weapon.MaxDamage.Clone();
+        if (!stats.MaxDamage.Empty && stats.MaxDamage.AnyPositive())
+            return stats.MaxDamage.Clone();
 
         if (TryComp<MeleeWeaponComponent>(weaponEntity, out var melee))
         {
@@ -586,8 +591,8 @@ public sealed partial class ClashSystem : SharedClashSystem
                 return meleeDamage;
         }
 
-        if (_proto.TryIndex(weapon.ClashDamageType, out DamageTypePrototype? damageType))
-            return new DamageSpecifier(damageType, Math.Max(weapon.BasePower, 1));
+        if (_proto.TryIndex(stats.ClashDamageType, out DamageTypePrototype? damageType))
+            return new DamageSpecifier(damageType, Math.Max(stats.BasePower, 1));
 
         return new DamageSpecifier();
     }
@@ -607,17 +612,17 @@ public sealed partial class ClashSystem : SharedClashSystem
         return coins;
     }
 
-    private ClashRound RollRound(EntityUid user, EntityUid opponent, ClashWeaponComponent weapon, int coinCount)
+    private ClashRound RollRound(EntityUid user, EntityUid opponent, EffectiveClashStats stats, int coinCount)
     {
         var headsChance = GetHeadsProbability(user, opponent);
-        var round = new ClashRound { Power = weapon.BasePower };
+        var round = new ClashRound { Power = stats.BasePower };
 
         for (var i = 0; i < coinCount; i++)
         {
             var heads = _random.Prob(headsChance);
             round.Coins.Add(heads);
             if (heads)
-                round.Power += weapon.CoinPower;
+                round.Power += stats.CoinPower;
         }
 
         return round;
@@ -637,7 +642,7 @@ public sealed partial class ClashSystem : SharedClashSystem
         EntityUid uid,
         EntityUid opponent,
         EntityUid weaponEntity,
-        ClashWeaponComponent weapon,
+        EffectiveClashStats stats,
         List<ClashRound> rounds,
         ClashOutcome finalOutcome,
         List<bool> damageCoins,
@@ -651,9 +656,9 @@ public sealed partial class ClashSystem : SharedClashSystem
         var roll = EnsureComp<ClashRollComponent>(uid);
         roll.Opponent = opponent;
         roll.Weapon = weaponEntity;
-        roll.BasePower = weapon.BasePower;
-        roll.CoinPower = weapon.CoinPower;
-        roll.StartCoins = weapon.CoinCount;
+        roll.BasePower = stats.BasePower;
+        roll.CoinPower = stats.CoinPower;
+        roll.StartCoins = stats.CoinCount;
         roll.Rounds = rounds;
         roll.FinalOutcome = finalOutcome;
         roll.DamageCoins = damageCoins;
