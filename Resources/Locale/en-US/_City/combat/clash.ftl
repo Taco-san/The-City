@@ -25,6 +25,7 @@ city-clash-examine-stats = Clash Power: Base [color=white]{$base}[/color] | Coin
 city-clash-full = Clash Full!
 city-clash-assist-join = Assist!
 city-clash-assist-flank = Flank Assist!
+city-clash-assist-intercept = Intercept!
 city-clash-outnumbered-win = Outnumbered reversal! (+15 SP, Grit +{$grit})
 city-clash-overlay-grit = GRIT +{$value}
 city-clash-overlay-penalty = -{$value} PWR

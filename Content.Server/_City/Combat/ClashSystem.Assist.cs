@@ -25,6 +25,12 @@ public sealed partial class ClashSystem
         EntityUid Weapon,
         ClashAssistStats Stats);
 
+    private readonly record struct ClashAssisterChange(
+        EntityUid Assister,
+        bool InitiatorSide,
+        bool Joined,
+        int JoinedBonusCoins = 0);
+
     #region Lifecycle & Grit
 
     private void InitializeAssist()
@@ -115,8 +121,14 @@ public sealed partial class ClashSystem
     /// </summary>
     private void TryJoinClash(EntityUid assister, Entity<ClashWeaponComponent> weapon, EntityUid target)
     {
-        if (TerminatingOrDeleted(assister) || TerminatingOrDeleted(target) || _mobState.IsIncapacitated(assister))
+        if (TerminatingOrDeleted(assister) ||
+            TerminatingOrDeleted(target) ||
+            _mobState.IsIncapacitated(assister) ||
+            HasComp<ClashRollComponent>(assister) ||
+            HasComp<ClashAssistComponent>(assister))
+        {
             return;
+        }
 
         var targetPrimary = TryComp<ClashAssistComponent>(target, out var targetAssist)
             ? targetAssist.PrimaryAlly
@@ -145,10 +157,34 @@ public sealed partial class ClashSystem
             : (targetPrimary, targetRoll, allyPrimary, allyRoll);
 
         var curTime = _timing.CurTime;
-        if (allyRoll.Assisters.Count >= MaxAssistersPerSide ||
-            initiatorRoll.Rounds.Count == 0 ||
+        PruneInvalidAssisters(initiatorRoll);
+        PruneInvalidAssisters(responderRoll);
+
+        if (initiatorRoll.Rounds.Count == 0 ||
             IsInDamagePhase(initiatorRoll, curTime) ||
             curTime >= GetRoundDecideTime(initiatorRoll, initiatorRoll.Rounds.Count - 1))
+        {
+            DeflectClashFull(assister, targetPrimary);
+            return;
+        }
+
+        if (allyRoll.Assisters.Count == 0 &&
+            targetRoll.Assisters.Count > 0 &&
+            TryInterceptWithAssister(
+                assister,
+                weapon,
+                initiator,
+                initiatorRoll,
+                responder,
+                responderRoll,
+                targetPrimary,
+                targetRoll,
+                curTime))
+        {
+            return;
+        }
+
+        if (allyRoll.Assisters.Count >= MaxAssistersPerSide)
         {
             DeflectClashFull(assister, targetPrimary);
             return;
@@ -178,6 +214,7 @@ public sealed partial class ClashSystem
         allyRoll.Assisters.Add(assister);
         _sanity.MarkInCombat(assister);
         MoveAssisterNearAlly(assister, assisterCoords, allyCoords, targetCoords, allyRoll);
+        FaceTarget(assister, targetPrimary);
 
         if (TryComp<MeleeWeaponComponent>(weapon.Owner, out var assisterMelee))
         {
@@ -200,9 +237,11 @@ public sealed partial class ClashSystem
             responder,
             responderRoll,
             curTime,
-            assister,
-            joinedInitiatorSide: allyPrimary == initiator,
-            bonusCoins);
+            new ClashAssisterChange(
+                assister,
+                InitiatorSide: allyPrimary == initiator,
+                Joined: true,
+                JoinedBonusCoins: bonusCoins));
     }
 
     private void MoveAssisterNearAlly(
@@ -364,9 +403,7 @@ public sealed partial class ClashSystem
         EntityUid responder,
         ClashRollComponent responderRoll,
         TimeSpan curTime,
-        EntityUid newlyJoinedAssister,
-        bool joinedInitiatorSide,
-        int joinedBonusCoins)
+        ClashAssisterChange change)
     {
         PruneInvalidAssisters(initiatorRoll);
         PruneInvalidAssisters(responderRoll);
@@ -423,12 +460,17 @@ public sealed partial class ClashSystem
             Truncate(initiatorRoll.CoinOwnersAfterRound, keepCount);
             Truncate(responderRoll.CoinOwnersAfterRound, keepCount);
 
-            if (joinedBonusCoins > 0)
+            var targetAfter = change.InitiatorSide
+                ? initiatorRoll.CoinOwnersAfterRound[currentRound]
+                : responderRoll.CoinOwnersAfterRound[currentRound];
+            if (change.Joined)
             {
-                var targetAfter = joinedInitiatorSide
-                    ? initiatorRoll.CoinOwnersAfterRound[currentRound]
-                    : responderRoll.CoinOwnersAfterRound[currentRound];
-                AppendCoinOwners(targetAfter, newlyJoinedAssister, joinedBonusCoins);
+                if (change.JoinedBonusCoins > 0)
+                    AppendCoinOwners(targetAfter, change.Assister, change.JoinedBonusCoins);
+            }
+            else
+            {
+                targetAfter.RemoveAll(owner => owner == change.Assister);
             }
 
             initiatorRoll.StartCoins = Math.Max(initiatorRoll.StartCoins, initiatorRoll.CoinOwnersAfterRound[currentRound].Count);
@@ -445,7 +487,11 @@ public sealed partial class ClashSystem
                 ties++;
             }
 
-            if (initRemainingOwners.Count == 0)
+            if (initRemainingOwners.Count == 0 && respRemainingOwners.Count == 0)
+            {
+                initFinal = ClashOutcome.Tie;
+            }
+            else if (initRemainingOwners.Count == 0)
             {
                 initFinal = ClashOutcome.Lose;
             }

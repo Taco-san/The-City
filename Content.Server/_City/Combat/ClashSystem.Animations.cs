@@ -267,5 +267,28 @@ public sealed partial class ClashSystem
             pushbackRatio: 0f, recoil: false, animated: false, playSound: false, doSpin: false);
     }
 
+    private void FaceTarget(EntityUid entity, EntityUid target)
+    {
+        if (TerminatingOrDeleted(entity) || TerminatingOrDeleted(target))
+            return;
+
+        var pos = _transform.GetMapCoordinates(entity);
+        var targetPos = _transform.GetMapCoordinates(target);
+        if (pos.MapId != targetPos.MapId)
+            return;
+
+        var diff = targetPos.Position - pos.Position;
+        if (diff.LengthSquared() < 0.0001f)
+            return;
+
+        _transform.SetWorldRotation(entity, diff.ToWorldAngle());
+    }
+
+    private void FaceEachOther(EntityUid a, EntityUid b)
+    {
+        FaceTarget(a, b);
+        FaceTarget(b, a);
+    }
+
     #endregion
 }

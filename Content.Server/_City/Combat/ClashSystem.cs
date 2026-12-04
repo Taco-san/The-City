@@ -176,11 +176,25 @@ public sealed partial class ClashSystem : SharedClashSystem
         defenderSwing.Clashed = true;
         Dirty(defender, defenderSwing);
 
+        return BeginDirectClash(attacker, attackerWeapon, defender, (defenderSwing.Weapon, defenderWeaponComp));
+    }
+
+    private bool BeginDirectClash(
+        EntityUid attacker,
+        Entity<ClashWeaponComponent> attackerWeapon,
+        EntityUid defender,
+        Entity<ClashWeaponComponent> defenderWeapon)
+    {
+        if (TerminatingOrDeleted(attacker) || TerminatingOrDeleted(defender) ||
+            HasComp<ClashRollComponent>(attacker) || HasComp<ClashRollComponent>(defender) ||
+            HasComp<ClashAssistComponent>(attacker) || HasComp<ClashAssistComponent>(defender))
+            return false;
+
         _sanity.MarkInCombat(attacker);
         _sanity.MarkInCombat(defender);
 
         var attackerStats = _stances.GetEffectiveStats(attackerWeapon.Owner, attackerWeapon.Comp);
-        var defenderStats = _stances.GetEffectiveStats(defenderSwing.Weapon, defenderWeaponComp);
+        var defenderStats = _stances.GetEffectiveStats(defenderWeapon.Owner, defenderWeapon.Comp);
 
         var attackerCoinOwners = CreatePrimaryCoinOwners(attacker, attackerStats.CoinCount);
         var defenderCoinOwners = CreatePrimaryCoinOwners(defender, defenderStats.CoinCount);
@@ -212,7 +226,7 @@ public sealed partial class ClashSystem : SharedClashSystem
             attackerWeapon.Owner,
             attackerStats,
             defender,
-            defenderSwing.Weapon,
+            defenderWeapon.Owner,
             defenderStats,
             attackerFinal,
             attackerRemainingOwners,
@@ -240,7 +254,7 @@ public sealed partial class ClashSystem : SharedClashSystem
         AddClashRoll(
             defender,
             attacker,
-            defenderSwing.Weapon,
+            defenderWeapon.Owner,
             defenderStats,
             defenderGrit,
             defenderRounds,
@@ -255,6 +269,7 @@ public sealed partial class ClashSystem : SharedClashSystem
             false);
 
         // Impact of the blades meeting.
+        FaceEachOther(attacker, defender);
         PlayClashStartAnimation(attacker, defender);
         _popup.PopupCoordinates(Loc.GetString("limbus-clash-start"), _transform.ToCoordinates(GetMidpoint(attacker, defender)), PopupType.LargeCaution);
         return true;
