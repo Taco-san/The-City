@@ -1,4 +1,5 @@
-﻿using Content.Shared.Damage.Prototypes;
+using Content.Shared.Damage;
+using Content.Shared.Damage.Prototypes;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
 
@@ -45,7 +46,15 @@ public sealed partial class ClashWeaponComponent : Component
     public SinAffinity SinAffinity = SinAffinity.None;
 
     /// <summary>
-    /// Damage type dealt to the loser of a clash.
+    /// Maximum coin damage this weapon can deal across all <see cref="CoinCount"/> coins in a post-clash damage roll
+    /// (each heads coin adds <c>MaxDamage / CoinCount</c> on top of the guaranteed base damage from <see cref="BasePower"/>).
+    /// Falls back to <see cref="Content.Shared.Weapons.Melee.MeleeWeaponComponent.Damage"/> if empty.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public DamageSpecifier MaxDamage = new();
+
+    /// <summary>
+    /// Fallback damage type dealt if both <see cref="MaxDamage"/> and melee damage are empty.
     /// </summary>
     [DataField, AutoNetworkedField]
     public ProtoId<DamageTypePrototype> ClashDamageType = "Slash";

@@ -9,3 +9,6 @@ limbus-clash-overlay-draw = DRAW
 limbus-clash-tie = Tie! ({$roll})
 limbus-clash-win = Clash won! ({$roll})
 limbus-clash-lose = Clash lost! ({$roll})
+city-clash-overlay-damage = DAMAGE
+city-clash-win-damage = Clash won! ({$damage} dmg)
+city-clash-lose-damage = Clash lost! ({$damage} dmg)

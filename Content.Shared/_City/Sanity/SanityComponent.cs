@@ -28,7 +28,7 @@ public sealed partial class SanityComponent : Component
     public TimeSpan LastCombatTime;
 
     [DataField]
-    public TimeSpan OutOfCombatResetDelay = TimeSpan.FromSeconds(10);
+    public TimeSpan OutOfCombatResetDelay = TimeSpan.FromSeconds(30);
 
     [DataField]
     public ProtoId<AlertPrototype> SanityAlert = "CitySanity";

@@ -1,4 +1,5 @@
 using Content.Shared.ActionBlocker;
+using Content.Shared.Damage;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Movement.Events;
 using Content.Shared.Weapons.Melee.Events;
@@ -48,6 +49,16 @@ public abstract partial class SharedClashSystem : EntitySystem
     /// Always constant regardless of how fast coins roll.
     /// </summary>
     public static readonly TimeSpan RoundResultHold = TimeSpan.FromSeconds(0.75);
+
+    /// <summary>
+    /// How long a single leftover coin takes to roll during the post-clash damage phase.
+    /// </summary>
+    public static readonly TimeSpan DamageCoinRollDuration = TimeSpan.FromSeconds(0.35);
+
+    /// <summary>
+    /// Fixed time the final damage roll result is shown before the clash finishes.
+    /// </summary>
+    public static readonly TimeSpan DamageResultHold = TimeSpan.FromSeconds(0.65);
 
     public override void Initialize()
     {
@@ -232,6 +243,94 @@ public abstract partial class SharedClashSystem : EntitySystem
         }
 
         return power;
+    }
+
+    public static TimeSpan GetDamageDuration(int damageRollCount)
+    {
+        return damageRollCount > 0
+            ? DamageCoinRollDuration * damageRollCount + DamageResultHold
+            : TimeSpan.Zero;
+    }
+
+    public static TimeSpan GetDamagePhaseStart(ClashRollComponent roll)
+    {
+        return roll.StartTime + GetClashDuration(roll.Rounds);
+    }
+
+    public static bool IsInDamagePhase(ClashRollComponent roll, TimeSpan now)
+    {
+        return roll.DamageRollCount > 0 && now >= GetDamagePhaseStart(roll);
+    }
+
+    public static TimeSpan GetDamageCoinStartTime(ClashRollComponent roll, int coin)
+    {
+        return GetDamagePhaseStart(roll) + DamageCoinRollDuration * coin;
+    }
+
+    public static TimeSpan GetDamageCoinLandTime(ClashRollComponent roll, int coin)
+    {
+        return GetDamageCoinStartTime(roll, coin) + DamageCoinRollDuration;
+    }
+
+    public static TimeSpan GetDamageDecideTime(ClashRollComponent roll)
+    {
+        return GetDamagePhaseStart(roll) + DamageCoinRollDuration * roll.DamageRollCount;
+    }
+
+    /// <summary>
+    /// Damage accumulated from the opening base hit and any damage coins that have landed heads by <paramref name="now"/>.
+    /// </summary>
+    public static float GetRunningDamage(ClashRollComponent roll, TimeSpan now)
+    {
+        var damage = roll.DamageBaseAmount;
+        for (var i = 0; i < roll.DamageCoins.Count; i++)
+        {
+            if (now < GetDamageCoinLandTime(roll, i))
+                break;
+
+            if (roll.DamageCoins[i])
+                damage += roll.DamagePerCoinAmount;
+        }
+
+        return damage;
+    }
+
+    /// <summary>
+    /// Final total damage dealt across the opening base hit and all heads coins in the damage phase.
+    /// </summary>
+    public static float GetTotalDamage(ClashRollComponent roll)
+    {
+        var damage = roll.DamageBaseAmount;
+        for (var i = 0; i < roll.DamageCoins.Count; i++)
+        {
+            if (roll.DamageCoins[i])
+                damage += roll.DamagePerCoinAmount;
+        }
+
+        return damage;
+    }
+
+    /// <summary>
+    /// Computes the guaranteed base damage (scaled from <paramref name="basePower"/>) and the per-coin heads bonus
+    /// (<c>maxDamage / startCoins</c>), preserving the damage type proportions of <paramref name="maxDamage"/>.
+    /// </summary>
+    public static void CalculateClashDamageBreakdown(
+        DamageSpecifier maxDamage,
+        int basePower,
+        int startCoins,
+        out DamageSpecifier baseDamage,
+        out DamageSpecifier perCoinDamage)
+    {
+        var maxTotal = maxDamage.GetTotal().Float();
+        if (maxTotal <= 0f)
+        {
+            baseDamage = new DamageSpecifier();
+            perCoinDamage = new DamageSpecifier();
+            return;
+        }
+
+        baseDamage = basePower > 0 ? maxDamage * ((float) basePower / maxTotal) : new DamageSpecifier();
+        perCoinDamage = startCoins > 0 ? maxDamage / (float) startCoins : new DamageSpecifier();
     }
 
     #endregion

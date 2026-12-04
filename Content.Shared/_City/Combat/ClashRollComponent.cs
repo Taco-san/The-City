@@ -1,6 +1,5 @@
-using Content.Shared.Damage.Prototypes;
+using Content.Shared.Damage;
 using Robust.Shared.GameStates;
-using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
@@ -80,6 +79,32 @@ public sealed partial class ClashRollComponent : Component
     public ClashOutcome FinalOutcome;
 
     /// <summary>
+    /// Leftover coin flips rolled during the post-clash damage phase for the winner. True = heads.
+    /// Empty for the loser and on ties.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public List<bool> DamageCoins = new();
+
+    /// <summary>
+    /// Number of leftover coins rolled in the post-clash damage phase. Identical on both fighters' components
+    /// so phase timing stays in lockstep; 0 on ties.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public int DamageRollCount;
+
+    /// <summary>
+    /// Total guaranteed base damage dealt at the start of the damage phase, for overlay display.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public float DamageBaseAmount;
+
+    /// <summary>
+    /// Total damage added per heads coin during the damage phase, for overlay display.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public float DamagePerCoinAmount;
+
+    /// <summary>
     /// When the first round starts.
     /// </summary>
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoNetworkedField, AutoPausedField]
@@ -99,10 +124,28 @@ public sealed partial class ClashRollComponent : Component
     public bool Initiator;
 
     /// <summary>
-    /// Damage type this fighter deals if they win. Server-only.
+    /// Guaranteed base damage dealt when entering the post-clash damage phase. Server-only.
     /// </summary>
     [ViewVariables]
-    public ProtoId<DamageTypePrototype> DamageType = "Slash";
+    public DamageSpecifier DamageBase = new();
+
+    /// <summary>
+    /// Damage dealt per heads coin landed during the post-clash damage phase. Server-only.
+    /// </summary>
+    [ViewVariables]
+    public DamageSpecifier DamagePerCoin = new();
+
+    /// <summary>
+    /// Whether the opening guaranteed base hit has been applied. Server-only.
+    /// </summary>
+    [ViewVariables]
+    public bool DamageBaseApplied;
+
+    /// <summary>
+    /// Number of post-clash damage coins whose hit/glance has been applied. Server-only.
+    /// </summary>
+    [ViewVariables]
+    public int ProcessedDamageCoins;
 
     /// <summary>
     /// Rounds whose result (push/step) the server has applied. Server-only.
@@ -118,4 +161,10 @@ public sealed partial class ClashRollComponent : Component
 
     [ViewVariables]
     public int SoundCoin;
+
+    /// <summary>
+    /// Coin-land sound cursor for the post-clash damage phase. Server-only.
+    /// </summary>
+    [ViewVariables]
+    public int SoundDamageCoin;
 }

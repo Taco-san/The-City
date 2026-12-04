@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using Content.Client.Resources;
 using Content.Shared._City.Combat;
@@ -72,12 +73,19 @@ public sealed partial class ClashRollOverlay : Overlay
             if (xform.MapID != args.MapId)
                 continue;
 
+            var screenPos = args.ViewportControl.WorldToScreen(_transform.GetWorldPosition(xform));
+            var anchor = screenPos - new Vector2(0, HeadOffset);
+
+            if (SharedClashSystem.IsInDamagePhase(roll, curTime))
+            {
+                DrawDamagePhase(handle, anchor, roll, curTime);
+                continue;
+            }
+
             var round = SharedClashSystem.GetCurrentRound(roll, curTime);
             if (round < 0)
                 continue;
 
-            var screenPos = args.ViewportControl.WorldToScreen(_transform.GetWorldPosition(xform));
-            var anchor = screenPos - new Vector2(0, HeadOffset);
             var decided = curTime >= SharedClashSystem.GetRoundDecideTime(roll, round);
 
             DrawPower(handle, anchor, roll, round, decided, curTime);
@@ -193,34 +201,126 @@ public sealed partial class ClashRollOverlay : Overlay
             }
 
             var coinStart = SharedClashSystem.GetCoinStartTime(roll, round, i);
-            if (curTime < coinStart)
-            {
-                // Before this coin's turn (or before the first round): coin waits at rest.
-                DrawCoin(handle, pos, CoinRadius * 0.85f, 1f, HeadsColor.WithAlpha(0.5f), HeadsEdge.WithAlpha(0.7f));
-                continue;
-            }
-
             var land = SharedClashSystem.GetCoinLandTime(roll, round, i);
-            if (curTime >= land)
+            DrawAnimatedCoin(handle, pos, coinStart, land, data.Coins[i], curTime);
+        }
+    }
+
+    private void DrawDamagePhase(DrawingHandleScreen handle, Vector2 anchor, ClashRollComponent roll, TimeSpan curTime)
+    {
+        if (roll.DamageCoins.Count == 0)
+        {
+            var defeat = Loc.GetString("limbus-clash-overlay-defeat");
+            var defeatDims = handle.GetDimensions(_smallFont, defeat, 1f);
+            handle.DrawString(_smallFont, anchor - new Vector2(defeatDims.X / 2, defeatDims.Y), defeat, 1f, LoseColor);
+            DrawDamageCoins(handle, anchor + new Vector2(0, 16), roll, curTime);
+            return;
+        }
+
+        var finished = curTime >= SharedClashSystem.GetDamageDecideTime(roll);
+        var damage = SharedClashSystem.GetRunningDamage(roll, curTime);
+        var damageText = FormatDamage(damage);
+        var color = RollingColor;
+        var label = damageText;
+        var scale = 1f;
+
+        if (finished)
+        {
+            color = WinColor;
+            label = $"{damageText}!";
+            scale += 0.2f;
+        }
+        else
+        {
+            for (var i = roll.DamageCoins.Count - 1; i >= 0; i--)
             {
+                var land = SharedClashSystem.GetDamageCoinLandTime(roll, i);
+                if (curTime < land)
+                    continue;
+
                 var since = (curTime - land).TotalSeconds;
-                var pop = since < LandPopTime ? 1f + 0.5f * (float) (1 - since / LandPopTime) : 1f;
-                var heads = data.Coins[i];
-                DrawCoin(handle, pos, CoinRadius * pop, 1f, heads ? HeadsColor : TailsColor, heads ? HeadsEdge : TailsEdge);
+                if (roll.DamageCoins[i] && since < NumberPopTime)
+                    scale += 0.45f * (float) (1 - since / NumberPopTime);
+                break;
+            }
+        }
+
+        var dims = handle.GetDimensions(_powerFont, label, scale);
+        handle.DrawString(_powerFont, anchor - new Vector2(dims.X / 2, dims.Y), label, scale, color);
+
+        // Per-coin heads damage hint, e.g. "+6".
+        handle.DrawString(
+            _smallFont,
+            anchor + new Vector2(dims.X / 2 + 4, -dims.Y + 2),
+            $"+{FormatDamage(roll.DamagePerCoinAmount)}",
+            1f,
+            HeadsColor.WithAlpha(0.8f));
+
+        var caption = finished
+            ? Loc.GetString("limbus-clash-overlay-victory")
+            : Loc.GetString("city-clash-overlay-damage");
+        var captionDims = handle.GetDimensions(_smallFont, caption, 1f);
+        handle.DrawString(_smallFont, anchor - new Vector2(captionDims.X / 2, dims.Y + captionDims.Y), caption, 1f, LabelColor);
+
+        DrawDamageCoins(handle, anchor + new Vector2(0, 16), roll, curTime);
+    }
+
+    private void DrawDamageCoins(DrawingHandleScreen handle, Vector2 center, ClashRollComponent roll, TimeSpan curTime)
+    {
+        var slots = roll.StartCoins;
+        if (slots == 0)
+            return;
+
+        var remaining = roll.DamageCoins.Count;
+        var startX = center.X - (slots - 1) * CoinSpacing / 2;
+
+        for (var i = 0; i < slots; i++)
+        {
+            var pos = new Vector2(startX + i * CoinSpacing, center.Y);
+            if (i >= remaining)
+            {
+                DrawBrokenSlot(handle, pos);
                 continue;
             }
 
-            // In the air: spin (squash horizontally) and bob; spin rate scales with round speed.
-            var airTime = (land - coinStart).TotalSeconds;
-            var flight = airTime > 0 ? Math.Clamp((curTime - coinStart).TotalSeconds / airTime, 0, 1) : 1;
-            var phase = MathF.Cos((float) flight * MathF.Tau * CoinFlipsPerRoll);
-            var width = MathF.Max(0.12f, MathF.Abs(phase));
-            var face = phase >= 0 ? HeadsColor : TailsColor;
-            var edge = phase >= 0 ? HeadsEdge : TailsEdge;
-            var bob = (float) Math.Sin(flight * Math.PI) * 12f;
-
-            DrawCoin(handle, pos - new Vector2(0, bob), CoinRadius, width, face, edge);
+            var coinStart = SharedClashSystem.GetDamageCoinStartTime(roll, i);
+            var land = SharedClashSystem.GetDamageCoinLandTime(roll, i);
+            DrawAnimatedCoin(handle, pos, coinStart, land, roll.DamageCoins[i], curTime);
         }
+    }
+
+    private void DrawAnimatedCoin(DrawingHandleScreen handle, Vector2 pos, TimeSpan coinStart, TimeSpan land, bool heads, TimeSpan curTime)
+    {
+        if (curTime < coinStart)
+        {
+            // Before this coin's turn: coin waits at rest.
+            DrawCoin(handle, pos, CoinRadius * 0.85f, 1f, HeadsColor.WithAlpha(0.5f), HeadsEdge.WithAlpha(0.7f));
+            return;
+        }
+
+        if (curTime >= land)
+        {
+            var since = (curTime - land).TotalSeconds;
+            var pop = since < LandPopTime ? 1f + 0.5f * (float) (1 - since / LandPopTime) : 1f;
+            DrawCoin(handle, pos, CoinRadius * pop, 1f, heads ? HeadsColor : TailsColor, heads ? HeadsEdge : TailsEdge);
+            return;
+        }
+
+        // In the air: spin (squash horizontally) and bob; spin rate scales with round speed.
+        var airTime = (land - coinStart).TotalSeconds;
+        var flight = airTime > 0 ? Math.Clamp((curTime - coinStart).TotalSeconds / airTime, 0, 1) : 1;
+        var phase = MathF.Cos((float) flight * MathF.Tau * CoinFlipsPerRoll);
+        var width = MathF.Max(0.12f, MathF.Abs(phase));
+        var face = phase >= 0 ? HeadsColor : TailsColor;
+        var edge = phase >= 0 ? HeadsEdge : TailsEdge;
+        var bob = (float) Math.Sin(flight * Math.PI) * 12f;
+
+        DrawCoin(handle, pos - new Vector2(0, bob), CoinRadius, width, face, edge);
+    }
+
+    private static string FormatDamage(float value)
+    {
+        return value.ToString("0.#", CultureInfo.InvariantCulture);
     }
 
     private void DrawBrokenSlot(DrawingHandleScreen handle, Vector2 pos)

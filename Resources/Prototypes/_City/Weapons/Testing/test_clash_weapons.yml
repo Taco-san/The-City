@@ -23,6 +23,9 @@
     basePower: 4
     coinPower: 3
     coinCount: 2
+    maxDamage:
+      types:
+        Slash: 12
     windupDuration: 10 # TESTING: long wind-up so one person can swing from both bodies. Spec default is 0.45.
     sinAffinity: Wrath
     clashDamageType: Slash
@@ -38,6 +41,9 @@
     basePower: 2
     coinPower: 3
     coinCount: 4
+    maxDamage:
+      types:
+        Slash: 12
     windupDuration: 10 # TESTING: long wind-up so one person can swing from both bodies. Spec default is 0.45.
     sinAffinity: Envy
     clashDamageType: Slash
