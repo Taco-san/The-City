@@ -4,6 +4,7 @@ using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Popups;
 using Content.Shared.Weapons.Melee;
+using Robust.Shared.Map;
 
 namespace Content.Server._City.Combat;
 
@@ -22,11 +23,7 @@ public sealed partial class ClashSystem
     private readonly record struct AssisterSnapshot(
         EntityUid Assister,
         EntityUid Weapon,
-        float WinBonusDamageScale,
-        int WinEnemySpDrain,
-        TimeSpan WinExtraStaggerDuration,
-        float? WinStaggerSpeedModifier,
-        float WinCleaveKnockbackRadius);
+        ClashAssistStats Stats);
 
     #region Lifecycle & Grit
 
@@ -157,31 +154,30 @@ public sealed partial class ClashSystem
             return;
         }
 
+        var allyCoords = _transform.GetMapCoordinates(allyPrimary);
+        var targetCoords = _transform.GetMapCoordinates(targetPrimary);
+        var assisterCoords = _transform.GetMapCoordinates(assister);
+
         var assisterStats = _stances.GetEffectiveStats(weapon.Owner, weapon.Comp);
         var assistStats = assisterStats.Assist;
-        var isFlanking = IsFlankingTarget(assister, allyPrimary, targetPrimary);
+        var isFlanking = IsFlankingTarget(assisterCoords, allyCoords, targetCoords);
         var bonusCoins = Math.Max(0, assistStats.CoinCount);
         var totalEnemyPenalty = assistStats.EnemyPowerPenalty + (isFlanking ? assistStats.FlankEnemyPowerPenalty : 0);
 
         var assist = EnsureComp<ClashAssistComponent>(assister);
         assist.PrimaryAlly = allyPrimary;
-        assist.Target = targetPrimary;
         assist.Weapon = weapon.Owner;
         assist.BasePower = assistStats.BasePower;
         assist.CoinPower = assistStats.CoinPower;
         assist.CoinCount = bonusCoins;
         assist.EnemyPowerPenalty = totalEnemyPenalty;
         assist.IsFlanking = isFlanking;
-        assist.WinBonusDamageScale = assistStats.WinBonusDamageScale;
-        assist.WinEnemySpDrain = assistStats.WinEnemySpDrain;
-        assist.WinExtraStaggerDuration = assistStats.WinExtraStaggerDuration;
-        assist.WinStaggerSpeedModifier = assistStats.WinStaggerSpeedModifier;
-        assist.WinCleaveKnockbackRadius = assistStats.WinCleaveKnockbackRadius;
+        assist.Stats = assistStats;
         Dirty(assister, assist);
 
         allyRoll.Assisters.Add(assister);
         _sanity.MarkInCombat(assister);
-        MoveAssisterNearAlly(assister, allyPrimary, targetPrimary, allyRoll);
+        MoveAssisterNearAlly(assister, assisterCoords, allyCoords, targetCoords, allyRoll);
 
         if (TryComp<MeleeWeaponComponent>(weapon.Owner, out var assisterMelee))
         {
@@ -211,14 +207,11 @@ public sealed partial class ClashSystem
 
     private void MoveAssisterNearAlly(
         EntityUid assister,
-        EntityUid allyPrimary,
-        EntityUid targetPrimary,
+        MapCoordinates assisterCoords,
+        MapCoordinates allyCoords,
+        MapCoordinates targetCoords,
         ClashRollComponent allyRoll)
     {
-        var allyCoords = _transform.GetMapCoordinates(allyPrimary);
-        var targetCoords = _transform.GetMapCoordinates(targetPrimary);
-        var assisterCoords = _transform.GetMapCoordinates(assister);
-
         if (allyCoords.MapId != targetCoords.MapId || allyCoords.MapId != assisterCoords.MapId)
             return;
 
@@ -253,12 +246,8 @@ public sealed partial class ClashSystem
         Throw(assister, delta, AssistMoveSpeed);
     }
 
-    private bool IsFlankingTarget(EntityUid assister, EntityUid allyPrimary, EntityUid targetPrimary)
+    private static bool IsFlankingTarget(MapCoordinates assisterPos, MapCoordinates allyPos, MapCoordinates targetPos)
     {
-        var targetPos = _transform.GetMapCoordinates(targetPrimary);
-        var allyPos = _transform.GetMapCoordinates(allyPrimary);
-        var assisterPos = _transform.GetMapCoordinates(assister);
-
         if (targetPos.MapId != allyPos.MapId || targetPos.MapId != assisterPos.MapId)
             return false;
 
@@ -286,9 +275,6 @@ public sealed partial class ClashSystem
         ClashRollComponent ownRoll,
         ClashRollComponent oppRoll)
     {
-        PruneInvalidAssisters(ownRoll);
-        PruneInvalidAssisters(oppRoll);
-
         var basePower = ownRoll.PrimaryStats.BasePower;
         var coinPower = ownRoll.PrimaryStats.CoinPower;
         var assistCoinOwners = new List<EntityUid>();
@@ -300,8 +286,7 @@ public sealed partial class ClashSystem
 
             basePower += assist.BasePower;
             coinPower += assist.CoinPower;
-            for (var i = 0; i < assist.CoinCount; i++)
-                assistCoinOwners.Add(assister);
+            AppendCoinOwners(assistCoinOwners, assister, assist.CoinCount);
         }
 
         var enemyPenalty = 0;
@@ -323,7 +308,7 @@ public sealed partial class ClashSystem
         ownRoll.OutnumberedGritBonus = grit;
         ownRoll.EnemyPowerPenalty = enemyPenalty;
 
-        return new TeamClashContext(primary, effectiveBase, effectiveCoinPower, grit, enemyPenalty, assistCoinOwners);
+        return new TeamClashContext(primary, effectiveBase, effectiveCoinPower, assistCoinOwners);
     }
 
     private EntityUid PickRoundActor(EntityUid primary, ClashRollComponent? roll)
@@ -331,14 +316,30 @@ public sealed partial class ClashSystem
         if (roll == null || roll.Assisters.Count == 0)
             return primary;
 
-        var candidates = new List<EntityUid>(1 + roll.Assisters.Count) { primary };
+        var validCount = 1;
         foreach (var assister in roll.Assisters)
         {
             if (!TerminatingOrDeleted(assister) && !_mobState.IsIncapacitated(assister))
-                candidates.Add(assister);
+                validCount++;
         }
 
-        return candidates[_random.Next(candidates.Count)];
+        var pick = _random.Next(validCount);
+        if (pick == 0)
+            return primary;
+
+        var index = 1;
+        foreach (var assister in roll.Assisters)
+        {
+            if (TerminatingOrDeleted(assister) || _mobState.IsIncapacitated(assister))
+                continue;
+
+            if (index == pick)
+                return assister;
+
+            index++;
+        }
+
+        return primary;
     }
 
     private void PushAssisters(ClashRollComponent? roll, Vector2 away)
@@ -367,6 +368,8 @@ public sealed partial class ClashSystem
         bool joinedInitiatorSide,
         int joinedBonusCoins)
     {
+        PruneInvalidAssisters(initiatorRoll);
+        PruneInvalidAssisters(responderRoll);
         var initCtx = BuildTeamContext(initiator, initiatorRoll, responderRoll);
         var respCtx = BuildTeamContext(responder, responderRoll, initiatorRoll);
 
@@ -382,10 +385,8 @@ public sealed partial class ClashSystem
             var respOwners = CreatePrimaryCoinOwners(responder, responderRoll.PrimaryStats.CoinCount);
             respOwners.AddRange(respCtx.AssistCoinOwners);
 
-            initiatorRoll.InitialCoinOwners = new List<EntityUid>(initOwners);
-            responderRoll.InitialCoinOwners = new List<EntityUid>(respOwners);
-            initiatorRoll.PendingBonusCoinOwners.Clear();
-            responderRoll.PendingBonusCoinOwners.Clear();
+            initiatorRoll.StartCoins = initOwners.Count;
+            responderRoll.StartCoins = respOwners.Count;
             initiatorRoll.Rounds.Clear();
             responderRoll.Rounds.Clear();
             initiatorRoll.CoinOwnersAfterRound.Clear();
@@ -394,8 +395,8 @@ public sealed partial class ClashSystem
             initFinal = SimulateClashFromState(
                 initCtx,
                 respCtx,
-                new List<EntityUid>(initOwners),
-                new List<EntityUid>(respOwners),
+                initOwners,
+                respOwners,
                 initialTies: 0,
                 initiatorRoll.Rounds,
                 responderRoll.Rounds,
@@ -404,8 +405,6 @@ public sealed partial class ClashSystem
                 out initRemainingOwners,
                 out respRemainingOwners);
 
-            initiatorRoll.StartCoins = initOwners.Count;
-            responderRoll.StartCoins = respOwners.Count;
             initiatorRoll.ProcessedRounds = 0;
             initiatorRoll.SoundRound = 0;
             initiatorRoll.SoundCoin = 0;
@@ -419,41 +418,17 @@ public sealed partial class ClashSystem
             var currentRound = Math.Clamp(GetCurrentRound(initiatorRoll, curTime), 0, initiatorRoll.Rounds.Count - 1);
             var keepCount = currentRound + 1;
 
-            if (initiatorRoll.Rounds.Count > keepCount)
-                initiatorRoll.Rounds.RemoveRange(keepCount, initiatorRoll.Rounds.Count - keepCount);
-            if (responderRoll.Rounds.Count > keepCount)
-                responderRoll.Rounds.RemoveRange(keepCount, responderRoll.Rounds.Count - keepCount);
-            if (initiatorRoll.CoinOwnersAfterRound.Count > keepCount)
-                initiatorRoll.CoinOwnersAfterRound.RemoveRange(keepCount, initiatorRoll.CoinOwnersAfterRound.Count - keepCount);
-            if (responderRoll.CoinOwnersAfterRound.Count > keepCount)
-                responderRoll.CoinOwnersAfterRound.RemoveRange(keepCount, responderRoll.CoinOwnersAfterRound.Count - keepCount);
+            Truncate(initiatorRoll.Rounds, keepCount);
+            Truncate(responderRoll.Rounds, keepCount);
+            Truncate(initiatorRoll.CoinOwnersAfterRound, keepCount);
+            Truncate(responderRoll.CoinOwnersAfterRound, keepCount);
 
-            var isUndecidedRound = curTime < GetRoundDecideTime(initiatorRoll, currentRound);
-            if (isUndecidedRound)
-            {
-                if (joinedBonusCoins > 0)
-                {
-                    var targetPending = joinedInitiatorSide
-                        ? initiatorRoll.PendingBonusCoinOwners
-                        : responderRoll.PendingBonusCoinOwners;
-                    for (var i = 0; i < joinedBonusCoins; i++)
-                        targetPending.Add(newlyJoinedAssister);
-                }
-
-                ReevaluateUndecidedRound(initiatorRoll, responderRoll, currentRound, initCtx, respCtx);
-
-                if (initiatorRoll.PendingBonusCoinOwners.Count > 0)
-                    initiatorRoll.CoinOwnersAfterRound[currentRound].AddRange(initiatorRoll.PendingBonusCoinOwners);
-                if (responderRoll.PendingBonusCoinOwners.Count > 0)
-                    responderRoll.CoinOwnersAfterRound[currentRound].AddRange(responderRoll.PendingBonusCoinOwners);
-            }
-            else if (joinedBonusCoins > 0)
+            if (joinedBonusCoins > 0)
             {
                 var targetAfter = joinedInitiatorSide
                     ? initiatorRoll.CoinOwnersAfterRound[currentRound]
                     : responderRoll.CoinOwnersAfterRound[currentRound];
-                for (var i = 0; i < joinedBonusCoins; i++)
-                    targetAfter.Add(newlyJoinedAssister);
+                AppendCoinOwners(targetAfter, newlyJoinedAssister, joinedBonusCoins);
             }
 
             initiatorRoll.StartCoins = Math.Max(initiatorRoll.StartCoins, initiatorRoll.CoinOwnersAfterRound[currentRound].Count);
@@ -499,7 +474,7 @@ public sealed partial class ClashSystem
             }
         }
 
-        ComputeDamagePhaseData(
+        var dmg = ComputeDamagePhaseData(
             initiator,
             initiatorRoll.Weapon,
             initiatorRoll.PrimaryStats,
@@ -508,85 +483,41 @@ public sealed partial class ClashSystem
             responderRoll.PrimaryStats,
             initFinal,
             initRemainingOwners,
-            respRemainingOwners,
-            out var initDamageCoins,
-            out var respDamageCoins,
-            out var initDamageBase,
-            out var initDamagePerCoin,
-            out var respDamageBase,
-            out var respDamagePerCoin,
-            out var damageRollCount);
+            respRemainingOwners);
 
-        var resolve = initiatorRoll.StartTime + GetClashDuration(initiatorRoll.Rounds) + GetDamageDuration(damageRollCount);
+        var resolve = initiatorRoll.StartTime + GetClashDuration(initiatorRoll.Rounds) + GetDamageDuration(dmg.RollCount);
 
         ApplyUpdatedRollOutcome(
             initiatorRoll,
             initFinal,
-            initDamageCoins,
-            damageRollCount,
-            initDamageBase,
-            initDamagePerCoin,
+            dmg.AttackerCoins,
+            dmg.RollCount,
+            dmg.AttackerBase,
+            dmg.AttackerPerCoin,
             resolve);
         ApplyUpdatedRollOutcome(
             responderRoll,
             Invert(initFinal),
-            respDamageCoins,
-            damageRollCount,
-            respDamageBase,
-            respDamagePerCoin,
+            dmg.DefenderCoins,
+            dmg.RollCount,
+            dmg.DefenderBase,
+            dmg.DefenderPerCoin,
             resolve);
 
         Dirty(initiator, initiatorRoll);
         Dirty(responder, responderRoll);
     }
 
-    private static void ReevaluateUndecidedRound(
-        ClashRollComponent initiatorRoll,
-        ClashRollComponent responderRoll,
-        int roundIndex,
-        TeamClashContext initCtx,
-        TeamClashContext respCtx)
+    private static void Truncate<T>(List<T> list, int count)
     {
-        var initPre = roundIndex == 0
-            ? new List<EntityUid>(initiatorRoll.InitialCoinOwners)
-            : new List<EntityUid>(initiatorRoll.CoinOwnersAfterRound[roundIndex - 1]);
-        var respPre = roundIndex == 0
-            ? new List<EntityUid>(responderRoll.InitialCoinOwners)
-            : new List<EntityUid>(responderRoll.CoinOwnersAfterRound[roundIndex - 1]);
+        if (list.Count > count)
+            list.RemoveRange(count, list.Count - count);
+    }
 
-        var a = initiatorRoll.Rounds[roundIndex];
-        var d = responderRoll.Rounds[roundIndex];
-
-        a.RoundBasePower = initCtx.EffectiveBasePower;
-        a.RoundCoinPower = initCtx.EffectiveCoinPower;
-        a.Power = a.RoundBasePower + CountHeads(a.Coins) * a.RoundCoinPower;
-
-        d.RoundBasePower = respCtx.EffectiveBasePower;
-        d.RoundCoinPower = respCtx.EffectiveCoinPower;
-        d.Power = d.RoundBasePower + CountHeads(d.Coins) * d.RoundCoinPower;
-
-        if (a.Power == d.Power)
-        {
-            a.Outcome = ClashOutcome.Tie;
-            d.Outcome = ClashOutcome.Tie;
-        }
-        else if (a.Power > d.Power)
-        {
-            a.Outcome = ClashOutcome.Win;
-            d.Outcome = ClashOutcome.Lose;
-            if (respPre.Count > 0)
-                respPre.RemoveAt(respPre.Count - 1);
-        }
-        else
-        {
-            a.Outcome = ClashOutcome.Lose;
-            d.Outcome = ClashOutcome.Win;
-            if (initPre.Count > 0)
-                initPre.RemoveAt(initPre.Count - 1);
-        }
-
-        initiatorRoll.CoinOwnersAfterRound[roundIndex] = initPre;
-        responderRoll.CoinOwnersAfterRound[roundIndex] = respPre;
+    private static void AppendCoinOwners(List<EntityUid> target, EntityUid owner, int count)
+    {
+        for (var i = 0; i < count; i++)
+            target.Add(owner);
     }
 
     #endregion
@@ -631,35 +562,31 @@ public sealed partial class ClashSystem
 
             _sanity.MarkInCombat(entry.Assister);
 
-            if (entry.WinBonusDamageScale > 0f)
-                ApplyAssisterBonusStrike(entry.Assister, entry.Weapon, loser, entry.WinBonusDamageScale, flip: false);
+            if (entry.Stats.WinBonusDamageScale > 0f)
+                ApplyAssisterBonusStrike(entry.Assister, entry.Weapon, loser, entry.Stats.WinBonusDamageScale, flip: false);
 
-            if (entry.WinEnemySpDrain > 0)
-                _sanity.AdjustSanity(loser, -entry.WinEnemySpDrain);
+            if (entry.Stats.WinEnemySpDrain > 0)
+                _sanity.AdjustSanity(loser, -entry.Stats.WinEnemySpDrain);
 
-            if (entry.WinExtraStaggerDuration > TimeSpan.Zero)
-                extraStagger += entry.WinExtraStaggerDuration;
+            if (entry.Stats.WinExtraStaggerDuration > TimeSpan.Zero)
+                extraStagger += entry.Stats.WinExtraStaggerDuration;
 
-            if (entry.WinStaggerSpeedModifier is { } customMod)
+            if (entry.Stats.WinStaggerSpeedModifier is { } customMod)
                 staggerSpeedMod = Math.Min(staggerSpeedMod, customMod);
 
-            if (entry.WinCleaveKnockbackRadius > cleaveRadius)
-                cleaveRadius = entry.WinCleaveKnockbackRadius;
+            if (entry.Stats.WinCleaveKnockbackRadius > cleaveRadius)
+                cleaveRadius = entry.Stats.WinCleaveKnockbackRadius;
         }
 
         if (cleaveRadius <= 0f)
             return;
-
-        var winnerAssisterSet = new HashSet<EntityUid>(winnerAssisters.Count);
-        foreach (var entry in winnerAssisters)
-            winnerAssisterSet.Add(entry.Assister);
 
         var loserCoords = _transform.GetMapCoordinates(loser);
         foreach (var nearby in _lookup.GetEntitiesInRange<DamageableComponent>(loserCoords, cleaveRadius))
         {
             if (nearby.Owner == winner ||
                 nearby.Owner == loser ||
-                winnerAssisterSet.Contains(nearby.Owner) ||
+                ContainsAssister(winnerAssisters, nearby.Owner) ||
                 _mobState.IsDead(nearby.Owner))
             {
                 continue;
@@ -668,6 +595,17 @@ public sealed partial class ClashSystem
             Knockback(nearby.Owner, loser);
             KickAway(nearby.Owner, loser, RoundLoseKick);
         }
+    }
+
+    private static bool ContainsAssister(List<AssisterSnapshot> assisters, EntityUid uid)
+    {
+        for (var i = 0; i < assisters.Count; i++)
+        {
+            if (assisters[i].Assister == uid)
+                return true;
+        }
+
+        return false;
     }
 
     private void ApplyOutnumberedWinEffects(
@@ -708,11 +646,7 @@ public sealed partial class ClashSystem
                 result.Add(new AssisterSnapshot(
                     assister,
                     assistComp.Weapon,
-                    assistComp.WinBonusDamageScale,
-                    assistComp.WinEnemySpDrain,
-                    assistComp.WinExtraStaggerDuration,
-                    assistComp.WinStaggerSpeedModifier,
-                    assistComp.WinCleaveKnockbackRadius));
+                    assistComp.Stats));
                 RemComp<ClashAssistComponent>(assister);
             }
         }

@@ -68,8 +68,6 @@ public sealed partial class ClashSystem : SharedClashSystem
         EntityUid Primary,
         int EffectiveBasePower,
         int EffectiveCoinPower,
-        int OutnumberedGritBonus,
-        int EnemyPowerPenalty,
         List<EntityUid> AssistCoinOwners);
 
     public override void Initialize()
@@ -137,10 +135,6 @@ public sealed partial class ClashSystem : SharedClashSystem
                 while (roll.ProcessedRounds < roll.Rounds.Count &&
                        curTime >= GetRoundDecideTime(roll, roll.ProcessedRounds))
                 {
-                    roll.PendingBonusCoinOwners.Clear();
-                    if (TryComp<ClashRollComponent>(roll.Opponent, out var oppRoll))
-                        oppRoll.PendingBonusCoinOwners.Clear();
-
                     ApplyRoundResult(uid, roll, roll.ProcessedRounds);
                     roll.ProcessedRounds++;
                 }
@@ -192,8 +186,8 @@ public sealed partial class ClashSystem : SharedClashSystem
         var defenderCoinOwners = CreatePrimaryCoinOwners(defender, defenderStats.CoinCount);
         var attackerGrit = GetGritBonus(attacker);
         var defenderGrit = GetGritBonus(defender);
-        var attackerCtx = new TeamClashContext(attacker, attackerStats.BasePower + attackerGrit, attackerStats.CoinPower, attackerGrit, 0, new List<EntityUid>());
-        var defenderCtx = new TeamClashContext(defender, defenderStats.BasePower + defenderGrit, defenderStats.CoinPower, defenderGrit, 0, new List<EntityUid>());
+        var attackerCtx = new TeamClashContext(attacker, attackerStats.BasePower + attackerGrit, attackerStats.CoinPower, new List<EntityUid>());
+        var defenderCtx = new TeamClashContext(defender, defenderStats.BasePower + defenderGrit, defenderStats.CoinPower, new List<EntityUid>());
 
         var attackerRounds = new List<ClashRound>();
         var defenderRounds = new List<ClashRound>();
@@ -203,8 +197,8 @@ public sealed partial class ClashSystem : SharedClashSystem
         var attackerFinal = SimulateClashFromState(
             attackerCtx,
             defenderCtx,
-            new List<EntityUid>(attackerCoinOwners),
-            new List<EntityUid>(defenderCoinOwners),
+            attackerCoinOwners,
+            defenderCoinOwners,
             initialTies: 0,
             attackerRounds,
             defenderRounds,
@@ -213,7 +207,7 @@ public sealed partial class ClashSystem : SharedClashSystem
             out var attackerRemainingOwners,
             out var defenderRemainingOwners);
 
-        ComputeDamagePhaseData(
+        var dmg = ComputeDamagePhaseData(
             attacker,
             attackerWeapon.Owner,
             attackerStats,
@@ -222,17 +216,10 @@ public sealed partial class ClashSystem : SharedClashSystem
             defenderStats,
             attackerFinal,
             attackerRemainingOwners,
-            defenderRemainingOwners,
-            out var attackerDamageCoins,
-            out var defenderDamageCoins,
-            out var attackerDamageBase,
-            out var attackerDamagePerCoin,
-            out var defenderDamageBase,
-            out var defenderDamagePerCoin,
-            out var damageRollCount);
+            defenderRemainingOwners);
 
         var start = _timing.CurTime + ClashPreDelay;
-        var resolve = start + GetClashDuration(attackerRounds) + GetDamageDuration(damageRollCount);
+        var resolve = start + GetClashDuration(attackerRounds) + GetDamageDuration(dmg.RollCount);
 
         AddClashRoll(
             attacker,
@@ -240,14 +227,13 @@ public sealed partial class ClashSystem : SharedClashSystem
             attackerWeapon.Owner,
             attackerStats,
             attackerGrit,
-            attackerCoinOwners,
             attackerRounds,
             attackerOwnersAfterRound,
             attackerFinal,
-            attackerDamageCoins,
-            damageRollCount,
-            attackerDamageBase,
-            attackerDamagePerCoin,
+            dmg.AttackerCoins,
+            dmg.RollCount,
+            dmg.AttackerBase,
+            dmg.AttackerPerCoin,
             start,
             resolve,
             true);
@@ -257,14 +243,13 @@ public sealed partial class ClashSystem : SharedClashSystem
             defenderSwing.Weapon,
             defenderStats,
             defenderGrit,
-            defenderCoinOwners,
             defenderRounds,
             defenderOwnersAfterRound,
             Invert(attackerFinal),
-            defenderDamageCoins,
-            damageRollCount,
-            defenderDamageBase,
-            defenderDamagePerCoin,
+            dmg.DefenderCoins,
+            dmg.RollCount,
+            dmg.DefenderBase,
+            dmg.DefenderPerCoin,
             start,
             resolve,
             false);
@@ -535,18 +520,6 @@ public sealed partial class ClashSystem : SharedClashSystem
         return round;
     }
 
-    private static int CountHeads(List<bool> coins)
-    {
-        var count = 0;
-        for (var i = 0; i < coins.Count; i++)
-        {
-            if (coins[i])
-                count++;
-        }
-
-        return count;
-    }
-
     private static ClashOutcome Invert(ClashOutcome outcome)
     {
         return outcome switch
@@ -563,7 +536,6 @@ public sealed partial class ClashSystem : SharedClashSystem
         EntityUid weaponEntity,
         EffectiveClashStats stats,
         int gritBonus,
-        List<EntityUid> initialCoinOwners,
         List<ClashRound> rounds,
         List<List<EntityUid>> coinOwnersAfterRound,
         ClashOutcome finalOutcome,
@@ -594,8 +566,6 @@ public sealed partial class ClashSystem : SharedClashSystem
         roll.ResolveTime = resolve;
         roll.Initiator = initiator;
         roll.PrimaryStats = stats;
-        roll.InitialCoinOwners = new List<EntityUid>(initialCoinOwners);
-        roll.PendingBonusCoinOwners = new List<EntityUid>();
         roll.CoinOwnersAfterRound = coinOwnersAfterRound;
         roll.DamageBase = damageBase;
         roll.DamagePerCoin = damagePerCoin;

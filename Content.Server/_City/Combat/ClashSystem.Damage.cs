@@ -8,7 +8,16 @@ namespace Content.Server._City.Combat;
 
 public sealed partial class ClashSystem
 {
-    private void ComputeDamagePhaseData(
+    private readonly record struct DamagePhaseResult(
+        List<bool> AttackerCoins,
+        List<bool> DefenderCoins,
+        DamageSpecifier AttackerBase,
+        DamageSpecifier AttackerPerCoin,
+        DamageSpecifier DefenderBase,
+        DamageSpecifier DefenderPerCoin,
+        int RollCount);
+
+    private DamagePhaseResult ComputeDamagePhaseData(
         EntityUid attacker,
         EntityUid attackerWeapon,
         EffectiveClashStats attackerStats,
@@ -17,25 +26,19 @@ public sealed partial class ClashSystem
         EffectiveClashStats defenderStats,
         ClashOutcome attackerFinal,
         List<EntityUid> attackerRemainingOwners,
-        List<EntityUid> defenderRemainingOwners,
-        out List<bool> attackerDamageCoins,
-        out List<bool> defenderDamageCoins,
-        out DamageSpecifier attackerDamageBase,
-        out DamageSpecifier attackerDamagePerCoin,
-        out DamageSpecifier defenderDamageBase,
-        out DamageSpecifier defenderDamagePerCoin,
-        out int damageRollCount)
+        List<EntityUid> defenderRemainingOwners)
     {
-        attackerDamageCoins = new List<bool>();
-        defenderDamageCoins = new List<bool>();
-        attackerDamageBase = new DamageSpecifier();
-        attackerDamagePerCoin = new DamageSpecifier();
-        defenderDamageBase = new DamageSpecifier();
-        defenderDamagePerCoin = new DamageSpecifier();
-        damageRollCount = 0;
-
         if (attackerFinal == ClashOutcome.Tie)
-            return;
+        {
+            return new DamagePhaseResult(
+                new List<bool>(),
+                new List<bool>(),
+                new DamageSpecifier(),
+                new DamageSpecifier(),
+                new DamageSpecifier(),
+                new DamageSpecifier(),
+                0);
+        }
 
         var attackerWon = attackerFinal == ClashOutcome.Win;
         var (winner, winnerWeaponEntity, winnerStats, loser, remainingOwners) = attackerWon
@@ -45,20 +48,24 @@ public sealed partial class ClashSystem
         var maxDamage = ResolveWeaponMaxDamage(winner, winnerWeaponEntity, winnerStats);
         CalculateClashDamageBreakdown(maxDamage, winnerStats.BasePower, winnerStats.CoinCount, out var damageBase, out var damagePerCoin);
         var damageCoins = RollDamageCoins(remainingOwners, loser);
-        damageRollCount = damageCoins.Count;
 
-        if (attackerWon)
-        {
-            attackerDamageCoins = damageCoins;
-            attackerDamageBase = damageBase;
-            attackerDamagePerCoin = damagePerCoin;
-        }
-        else
-        {
-            defenderDamageCoins = damageCoins;
-            defenderDamageBase = damageBase;
-            defenderDamagePerCoin = damagePerCoin;
-        }
+        return attackerWon
+            ? new DamagePhaseResult(
+                damageCoins,
+                new List<bool>(),
+                damageBase,
+                damagePerCoin,
+                new DamageSpecifier(),
+                new DamageSpecifier(),
+                damageCoins.Count)
+            : new DamagePhaseResult(
+                new List<bool>(),
+                damageCoins,
+                new DamageSpecifier(),
+                new DamageSpecifier(),
+                damageBase,
+                damagePerCoin,
+                damageCoins.Count);
     }
 
     private DamageSpecifier ResolveWeaponMaxDamage(EntityUid user, EntityUid weaponEntity, EffectiveClashStats stats)

@@ -244,35 +244,64 @@ public abstract partial class SharedClashSystem : EntitySystem
     /// </summary>
     public static int GetCurrentRound(ClashRollComponent roll, TimeSpan now)
     {
-        if (roll.Rounds.Count == 0)
-            return -1;
-
-        if (now <= roll.StartTime)
-            return 0;
-
-        var roundEnd = roll.StartTime;
-        for (var i = 0; i < roll.Rounds.Count; i++)
-        {
-            roundEnd += GetRoundDuration(roll, i);
-            if (now < roundEnd)
-                return i;
-        }
-
-        return roll.Rounds.Count - 1;
+        return GetCurrentRound(roll, now, out _, out _);
     }
 
     /// <summary>
-    /// Power from the coins of <paramref name="round"/> that have landed by <paramref name="now"/>.
+    /// The round being shown at <paramref name="now"/>, clamped to the valid range (-1 if there are no rounds),
+    /// along with that round's start time and per-coin roll duration so callers don't re-walk prior rounds.
     /// </summary>
-    public static int GetRunningPower(ClashRollComponent roll, int round, TimeSpan now)
+    public static int GetCurrentRound(
+        ClashRollComponent roll,
+        TimeSpan now,
+        out TimeSpan roundStart,
+        out TimeSpan coinDuration)
     {
-        var data = roll.Rounds[round];
+        if (roll.Rounds.Count == 0)
+        {
+            roundStart = roll.StartTime;
+            coinDuration = TimeSpan.Zero;
+            return -1;
+        }
+
+        if (now <= roll.StartTime)
+        {
+            roundStart = roll.StartTime;
+            coinDuration = GetCoinRollDuration(0);
+            return 0;
+        }
+
+        var curStart = roll.StartTime;
+        for (var i = 0; i < roll.Rounds.Count; i++)
+        {
+            var coinDur = GetCoinRollDuration(i);
+            var roundDur = coinDur * Math.Max(0, roll.Rounds[i].RoundMaxCoins) + RoundResultHold;
+            if (now < curStart + roundDur || i == roll.Rounds.Count - 1)
+            {
+                roundStart = curStart;
+                coinDuration = coinDur;
+                return i;
+            }
+
+            curStart += roundDur;
+        }
+
+        roundStart = roll.StartTime;
+        coinDuration = TimeSpan.Zero;
+        return -1;
+    }
+
+    /// <summary>
+    /// Power from the coins of <paramref name="data"/> that have landed by <paramref name="now"/>.
+    /// </summary>
+    public static int GetRunningPower(ClashRound data, TimeSpan roundStart, TimeSpan coinDuration, TimeSpan now)
+    {
         var power = data.RoundBasePower;
         var coinPower = data.RoundCoinPower;
         var coins = data.Coins;
         for (var i = 0; i < coins.Count; i++)
         {
-            if (now < GetCoinLandTime(roll, round, i))
+            if (now < roundStart + coinDuration * (i + 1))
                 break;
 
             if (coins[i])
@@ -309,20 +338,15 @@ public abstract partial class SharedClashSystem : EntitySystem
         return GetDamageCoinStartTime(roll, coin) + DamageCoinRollDuration;
     }
 
-    public static TimeSpan GetDamageDecideTime(ClashRollComponent roll)
-    {
-        return GetDamagePhaseStart(roll) + DamageCoinRollDuration * roll.DamageRollCount;
-    }
-
     /// <summary>
     /// Damage accumulated from the opening base hit and any damage coins that have landed heads by <paramref name="now"/>.
     /// </summary>
-    public static float GetRunningDamage(ClashRollComponent roll, TimeSpan now)
+    public static float GetRunningDamage(ClashRollComponent roll, TimeSpan damageStart, TimeSpan now)
     {
         var damage = roll.DamageBaseAmount;
         for (var i = 0; i < roll.DamageCoins.Count; i++)
         {
-            if (now < GetDamageCoinLandTime(roll, i))
+            if (now < damageStart + DamageCoinRollDuration * (i + 1))
                 break;
 
             if (roll.DamageCoins[i])

@@ -15,10 +15,10 @@ namespace Content.Client._City.Combat;
 /// Mounts <see cref="ClashStanceHudControl"/> directly above the hands hotbar and updates it
 /// whenever the player's active held clash weapon or its active stance changes.
 /// </summary>
-public sealed class ClashStanceHudController : UIController, IOnStateEntered<GameplayState>, IOnStateExited<GameplayState>
+public sealed partial class ClashStanceHudController : UIController, IOnStateEntered<GameplayState>, IOnStateExited<GameplayState>
 {
-    [Dependency] private readonly IEntityManager _entities = default!;
-    [Dependency] private readonly IInputManager _input = default!;
+    [Dependency] private IEntityManager _entities = default!;
+    [Dependency] private IInputManager _input = default!;
 
     [UISystemDependency] private readonly HandsSystem? _hands = default;
     [UISystemDependency] private readonly SharedClashStanceSystem? _stances = default;

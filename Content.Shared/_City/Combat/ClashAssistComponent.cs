@@ -13,9 +13,6 @@ public sealed partial class ClashAssistComponent : Component
     public EntityUid PrimaryAlly;
 
     [DataField, AutoNetworkedField]
-    public EntityUid Target;
-
-    [DataField, AutoNetworkedField]
     public EntityUid Weapon;
 
     [DataField, AutoNetworkedField]
@@ -34,20 +31,8 @@ public sealed partial class ClashAssistComponent : Component
     public bool IsFlanking;
 
     /// <summary>
-    /// Server-only on-win assist effects resolved from the assister's weapon/stance on join.
+    /// Server-only resolved assist stats from the assister's weapon/stance on join (used for on-win effects).
     /// </summary>
     [ViewVariables]
-    public float WinBonusDamageScale;
-
-    [ViewVariables]
-    public int WinEnemySpDrain;
-
-    [ViewVariables]
-    public TimeSpan WinExtraStaggerDuration;
-
-    [ViewVariables]
-    public float? WinStaggerSpeedModifier;
-
-    [ViewVariables]
-    public float WinCleaveKnockbackRadius;
+    public ClashAssistStats Stats = new();
 }

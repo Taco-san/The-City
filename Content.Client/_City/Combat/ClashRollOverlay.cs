@@ -47,6 +47,8 @@ public sealed partial class ClashRollOverlay : Overlay
     private readonly Vector2[] _fan = new Vector2[CircleSegments + 2];
     private readonly Vector2[] _ring = new Vector2[CircleSegments + 1];
 
+    private readonly record struct RoundTiming(TimeSpan Start, TimeSpan CoinDuration, TimeSpan DecideTime);
+
     public override OverlaySpace Space => OverlaySpace.ScreenSpace;
 
     public ClashRollOverlay()
@@ -76,20 +78,28 @@ public sealed partial class ClashRollOverlay : Overlay
             var screenPos = args.ViewportControl.WorldToScreen(_transform.GetWorldPosition(xform));
             var anchor = screenPos - new Vector2(0, HeadOffset);
 
-            if (SharedClashSystem.IsInDamagePhase(roll, curTime))
+            if (roll.DamageRollCount > 0)
             {
-                DrawDamagePhase(handle, anchor, roll, curTime);
-                continue;
+                var damageStart = SharedClashSystem.GetDamagePhaseStart(roll);
+                if (curTime >= damageStart)
+                {
+                    DrawDamagePhase(handle, anchor, roll, damageStart, curTime);
+                    continue;
+                }
             }
 
-            var round = SharedClashSystem.GetCurrentRound(roll, curTime);
+            var round = SharedClashSystem.GetCurrentRound(roll, curTime, out var roundStart, out var coinDuration);
             if (round < 0)
                 continue;
 
-            var decided = curTime >= SharedClashSystem.GetRoundDecideTime(roll, round);
+            var timing = new RoundTiming(
+                roundStart,
+                coinDuration,
+                roundStart + coinDuration * Math.Max(0, roll.Rounds[round].RoundMaxCoins));
+            var decided = curTime >= timing.DecideTime;
 
-            DrawPower(handle, anchor, roll, round, decided, curTime);
-            DrawCoins(handle, anchor + new Vector2(0, 16), roll, round, decided, curTime);
+            DrawPower(handle, anchor, roll, round, timing, decided, curTime);
+            DrawCoins(handle, anchor + new Vector2(0, 16), roll, round, timing, decided, curTime);
         }
 
         var assistQuery = _entManager.EntityQueryEnumerator<ClashAssistComponent, TransformComponent>();
@@ -140,10 +150,10 @@ public sealed partial class ClashRollOverlay : Overlay
         handle.DrawString(_smallFont, anchor - new Vector2(dims.X / 2, dims.Y), label, 1f, color);
     }
 
-    private void DrawPower(DrawingHandleScreen handle, Vector2 anchor, ClashRollComponent roll, int round, bool decided, TimeSpan curTime)
+    private void DrawPower(DrawingHandleScreen handle, Vector2 anchor, ClashRollComponent roll, int round, RoundTiming timing, bool decided, TimeSpan curTime)
     {
         var data = roll.Rounds[round];
-        var power = SharedClashSystem.GetRunningPower(roll, round, curTime);
+        var power = SharedClashSystem.GetRunningPower(data, timing.Start, timing.CoinDuration, curTime);
         var color = RollingColor;
         var label = power.ToString();
         var scale = 1f;
@@ -165,7 +175,7 @@ public sealed partial class ClashRollOverlay : Overlay
             // Pop the number when the most recently landed coin was heads.
             for (var i = data.Coins.Count - 1; i >= 0; i--)
             {
-                var land = SharedClashSystem.GetCoinLandTime(roll, round, i);
+                var land = timing.Start + timing.CoinDuration * (i + 1);
                 if (curTime < land)
                     continue;
 
@@ -221,7 +231,7 @@ public sealed partial class ClashRollOverlay : Overlay
         }
     }
 
-    private void DrawCoins(DrawingHandleScreen handle, Vector2 center, ClashRollComponent roll, int round, bool decided, TimeSpan curTime)
+    private void DrawCoins(DrawingHandleScreen handle, Vector2 center, ClashRollComponent roll, int round, RoundTiming timing, bool decided, TimeSpan curTime)
     {
         var slots = roll.StartCoins;
         if (slots == 0)
@@ -230,7 +240,6 @@ public sealed partial class ClashRollOverlay : Overlay
         var data = roll.Rounds[round];
         var remaining = data.Coins.Count;
         var startX = center.X - (slots - 1) * CoinSpacing / 2;
-        var decideTime = SharedClashSystem.GetRoundDecideTime(roll, round);
 
         // On a lost round, the last remaining coin is the one that breaks.
         var breaking = decided && data.Outcome == ClashOutcome.Lose ? remaining - 1 : -1;
@@ -248,7 +257,7 @@ public sealed partial class ClashRollOverlay : Overlay
 
             if (i == breaking)
             {
-                var since = (curTime - decideTime).TotalSeconds;
+                var since = (curTime - timing.DecideTime).TotalSeconds;
                 if (since < ShatterTime)
                 {
                     // Flash red and expand, then fade into a broken slot.
@@ -265,25 +274,25 @@ public sealed partial class ClashRollOverlay : Overlay
                 continue;
             }
 
-            var coinStart = SharedClashSystem.GetCoinStartTime(roll, round, i);
-            var land = SharedClashSystem.GetCoinLandTime(roll, round, i);
+            var coinStart = timing.Start + timing.CoinDuration * i;
+            var land = coinStart + timing.CoinDuration;
             DrawAnimatedCoin(handle, pos, coinStart, land, data.Coins[i], curTime);
         }
     }
 
-    private void DrawDamagePhase(DrawingHandleScreen handle, Vector2 anchor, ClashRollComponent roll, TimeSpan curTime)
+    private void DrawDamagePhase(DrawingHandleScreen handle, Vector2 anchor, ClashRollComponent roll, TimeSpan damageStart, TimeSpan curTime)
     {
         if (roll.DamageCoins.Count == 0)
         {
             var defeat = Loc.GetString("limbus-clash-overlay-defeat");
             var defeatDims = handle.GetDimensions(_smallFont, defeat, 1f);
             handle.DrawString(_smallFont, anchor - new Vector2(defeatDims.X / 2, defeatDims.Y), defeat, 1f, LoseColor);
-            DrawDamageCoins(handle, anchor + new Vector2(0, 16), roll, curTime);
+            DrawDamageCoins(handle, anchor + new Vector2(0, 16), roll, damageStart, curTime);
             return;
         }
 
-        var finished = curTime >= SharedClashSystem.GetDamageDecideTime(roll);
-        var damage = SharedClashSystem.GetRunningDamage(roll, curTime);
+        var finished = curTime >= damageStart + SharedClashSystem.DamageCoinRollDuration * roll.DamageRollCount;
+        var damage = SharedClashSystem.GetRunningDamage(roll, damageStart, curTime);
         var damageText = FormatDamage(damage);
         var color = RollingColor;
         var label = damageText;
@@ -299,7 +308,7 @@ public sealed partial class ClashRollOverlay : Overlay
         {
             for (var i = roll.DamageCoins.Count - 1; i >= 0; i--)
             {
-                var land = SharedClashSystem.GetDamageCoinLandTime(roll, i);
+                var land = damageStart + SharedClashSystem.DamageCoinRollDuration * (i + 1);
                 if (curTime < land)
                     continue;
 
@@ -327,10 +336,10 @@ public sealed partial class ClashRollOverlay : Overlay
         var captionDims = handle.GetDimensions(_smallFont, caption, 1f);
         handle.DrawString(_smallFont, anchor - new Vector2(captionDims.X / 2, dims.Y + captionDims.Y), caption, 1f, LabelColor);
 
-        DrawDamageCoins(handle, anchor + new Vector2(0, 16), roll, curTime);
+        DrawDamageCoins(handle, anchor + new Vector2(0, 16), roll, damageStart, curTime);
     }
 
-    private void DrawDamageCoins(DrawingHandleScreen handle, Vector2 center, ClashRollComponent roll, TimeSpan curTime)
+    private void DrawDamageCoins(DrawingHandleScreen handle, Vector2 center, ClashRollComponent roll, TimeSpan damageStart, TimeSpan curTime)
     {
         var slots = roll.StartCoins;
         if (slots == 0)
@@ -348,8 +357,8 @@ public sealed partial class ClashRollOverlay : Overlay
                 continue;
             }
 
-            var coinStart = SharedClashSystem.GetDamageCoinStartTime(roll, i);
-            var land = SharedClashSystem.GetDamageCoinLandTime(roll, i);
+            var coinStart = damageStart + SharedClashSystem.DamageCoinRollDuration * i;
+            var land = coinStart + SharedClashSystem.DamageCoinRollDuration;
             DrawAnimatedCoin(handle, pos, coinStart, land, roll.DamageCoins[i], curTime);
         }
     }

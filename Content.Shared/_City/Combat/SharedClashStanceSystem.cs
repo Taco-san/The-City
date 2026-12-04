@@ -14,12 +14,12 @@ namespace Content.Shared._City.Combat;
 /// Handles predicted stance switching on clash weapons and resolves effective clash stats
 /// (combining the weapon's fixed base power with its active stance).
 /// </summary>
-public sealed class SharedClashStanceSystem : EntitySystem
+public sealed partial class SharedClashStanceSystem : EntitySystem
 {
-    [Dependency] private readonly ActionBlockerSystem _actionBlocker = default!;
-    [Dependency] private readonly MobStateSystem _mobState = default!;
-    [Dependency] private readonly SharedAudioSystem _audio = default!;
-    [Dependency] private readonly SharedHandsSystem _hands = default!;
+    [Dependency] private ActionBlockerSystem _actionBlocker = default!;
+    [Dependency] private MobStateSystem _mobState = default!;
+    [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private SharedHandsSystem _hands = default!;
 
     public override void Initialize()
     {

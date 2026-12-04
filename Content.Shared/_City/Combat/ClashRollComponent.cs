@@ -205,18 +205,6 @@ public sealed partial class ClashRollComponent : Component
     public EffectiveClashStats PrimaryStats;
 
     /// <summary>
-    /// Coin owners this fighter started round 0 with (before round 0 resolved). Server-only.
-    /// </summary>
-    [ViewVariables]
-    public List<EntityUid> InitialCoinOwners = new();
-
-    /// <summary>
-    /// Bonus coin owners added by assisters who joined during the currently undecided round. Server-only.
-    /// </summary>
-    [ViewVariables]
-    public List<EntityUid> PendingBonusCoinOwners = new();
-
-    /// <summary>
     /// Surviving coin owners after each simulated round index, for mid-clash re-simulation. Server-only.
     /// </summary>
     [ViewVariables]

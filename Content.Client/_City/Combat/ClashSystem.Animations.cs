@@ -29,7 +29,7 @@ public sealed partial class ClashSystem
     private void OnClashGuard(ClashGuardEvent ev)
     {
         if (!TryGetEntity(ev.Defender, out var defender) ||
-            !TryComp<TransformComponent>(defender.Value, out var defenderXform) ||
+            !TryComp(defender.Value, out TransformComponent? defenderXform) ||
             defenderXform.MapID == MapId.Nullspace)
             return;
 

@@ -15,6 +15,9 @@ public sealed partial class ClashSystem
 
     private void UpdateSwings(TimeSpan curTime)
     {
+        if (Count<ActiveSwingComponent>() == 0)
+            return;
+
         DetectSwingClashes();
 
         var query = EntityQueryEnumerator<ActiveSwingComponent>();
@@ -49,25 +52,31 @@ public sealed partial class ClashSystem
                 _pendingSwings.Add((uid, swing));
         }
 
+        if (_pendingSwings.Count == 0)
+            return;
+
         // First intercept any pending wind-ups that now overlap an active clash.
-        foreach (var a in _pendingSwings)
+        if (Count<ClashRollComponent>() > 0)
         {
-            if (a.Comp.Clashed || _mobState.IsIncapacitated(a.Owner))
-                continue;
+            foreach (var a in _pendingSwings)
+            {
+                if (a.Comp.Clashed || _mobState.IsIncapacitated(a.Owner))
+                    continue;
 
-            var weapon = a.Comp.Weapon;
-            if (TerminatingOrDeleted(weapon) || !TryComp<ClashWeaponComponent>(weapon, out var weaponComp))
-                continue;
+                var weapon = a.Comp.Weapon;
+                if (TerminatingOrDeleted(weapon) || !TryComp<ClashWeaponComponent>(weapon, out var weaponComp))
+                    continue;
 
-            if (weapon != a.Owner && GetWielder(weapon) != a.Owner)
-                continue;
+                if (weapon != a.Owner && GetWielder(weapon) != a.Owner)
+                    continue;
 
-            if (!TryFindActiveClashTarget(a.Owner, a.Comp.Direction, out var clashTarget))
-                continue;
+                if (!TryFindActiveClashTarget(a.Owner, a.Comp.Direction, out var clashTarget))
+                    continue;
 
-            TryJoinClash(a.Owner, (weapon, weaponComp), clashTarget.Value);
-            a.Comp.Clashed = true;
-            Dirty(a);
+                TryJoinClash(a.Owner, (weapon, weaponComp), clashTarget.Value);
+                a.Comp.Clashed = true;
+                Dirty(a);
+            }
         }
 
         for (var i = 0; i < _pendingSwings.Count; i++)
