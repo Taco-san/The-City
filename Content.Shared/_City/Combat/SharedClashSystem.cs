@@ -26,18 +26,25 @@ public abstract partial class SharedClashSystem : EntitySystem
     /// </summary>
     public static readonly Angle ClashArc = Angle.FromDegrees(90);
 
+    // Multi-fighter clash constants.
+    public const int MaxAssistersPerSide = 2;
+    public static readonly Angle FlankAngleThreshold = Angle.FromDegrees(90);
+    public const int OutnumberedGritPerAssister = 2;
+    public const int OutnumberedWinSpGain = 15;
+    public static readonly TimeSpan OutnumberedGritDuration = TimeSpan.FromSeconds(30);
+
     // Clash round pacing. A round is: coins roll sequentially left-to-right (slow at first, faster each round)
     // -> fixed result hold after the last coin lands.
 
     /// <summary>
     /// How long a single coin takes to roll on the first round (round 0).
     /// </summary>
-    public static readonly TimeSpan InitialCoinRollDuration = TimeSpan.FromSeconds(0.55);
+    public static readonly TimeSpan InitialCoinRollDuration = TimeSpan.FromSeconds(1.85); // TESTING: slowed for solo multi-body testing. Default is 0.55.
 
     /// <summary>
     /// Minimum duration to roll a single coin once a clash reaches peak speed.
     /// </summary>
-    public static readonly TimeSpan MinCoinRollDuration = TimeSpan.FromSeconds(0.12);
+    public static readonly TimeSpan MinCoinRollDuration = TimeSpan.FromSeconds(0.75); // TESTING: slowed for solo multi-body testing. Default is 0.12.
 
     /// <summary>
     /// Per-round multiplier applied to coin roll duration so longer clashes accelerate progressively.
@@ -48,7 +55,7 @@ public abstract partial class SharedClashSystem : EntitySystem
     /// Fixed time a round's result is shown (and the loser's coin breaks) after the last coin lands.
     /// Always constant regardless of how fast coins roll.
     /// </summary>
-    public static readonly TimeSpan RoundResultHold = TimeSpan.FromSeconds(0.75);
+    public static readonly TimeSpan RoundResultHold = TimeSpan.FromSeconds(2.25); // TESTING: slowed for solo multi-body testing. Default is 0.75.
 
     /// <summary>
     /// How long a single leftover coin takes to roll during the post-clash damage phase.
@@ -69,6 +76,11 @@ public abstract partial class SharedClashSystem : EntitySystem
         SubscribeLocalEvent<ClashRollComponent, ComponentShutdown>(OnClashRollShutdown);
         SubscribeLocalEvent<ClashRollComponent, UpdateCanMoveEvent>(OnClashRollUpdateCanMove);
         SubscribeLocalEvent<ClashRollComponent, ChangeDirectionAttemptEvent>(OnClashRollChangeDirection);
+
+        SubscribeLocalEvent<ClashAssistComponent, ComponentStartup>(OnClashAssistStartup);
+        SubscribeLocalEvent<ClashAssistComponent, ComponentShutdown>(OnClashAssistShutdown);
+        SubscribeLocalEvent<ClashAssistComponent, UpdateCanMoveEvent>(OnClashAssistUpdateCanMove);
+        SubscribeLocalEvent<ClashAssistComponent, ChangeDirectionAttemptEvent>(OnClashAssistChangeDirection);
     }
 
     private void OnAttemptMelee(Entity<ClashWeaponComponent> ent, ref AttemptMeleeEvent args)
@@ -120,6 +132,29 @@ public abstract partial class SharedClashSystem : EntitySystem
     }
 
     private void OnClashRollChangeDirection(EntityUid uid, ClashRollComponent comp, ChangeDirectionAttemptEvent args)
+    {
+        args.Cancel();
+    }
+
+    private void OnClashAssistStartup(Entity<ClashAssistComponent> ent, ref ComponentStartup args)
+    {
+        _blocker.UpdateCanMove(ent);
+    }
+
+    private void OnClashAssistShutdown(Entity<ClashAssistComponent> ent, ref ComponentShutdown args)
+    {
+        _blocker.UpdateCanMove(ent);
+    }
+
+    private void OnClashAssistUpdateCanMove(EntityUid uid, ClashAssistComponent comp, UpdateCanMoveEvent args)
+    {
+        if (comp.LifeStage > ComponentLifeStage.Running)
+            return;
+
+        args.Cancel();
+    }
+
+    private void OnClashAssistChangeDirection(EntityUid uid, ClashAssistComponent comp, ChangeDirectionAttemptEvent args)
     {
         args.Cancel();
     }
@@ -231,15 +266,17 @@ public abstract partial class SharedClashSystem : EntitySystem
     /// </summary>
     public static int GetRunningPower(ClashRollComponent roll, int round, TimeSpan now)
     {
-        var power = roll.BasePower;
-        var coins = roll.Rounds[round].Coins;
+        var data = roll.Rounds[round];
+        var power = data.RoundBasePower;
+        var coinPower = data.RoundCoinPower;
+        var coins = data.Coins;
         for (var i = 0; i < coins.Count; i++)
         {
             if (now < GetCoinLandTime(roll, round, i))
                 break;
 
             if (coins[i])
-                power += roll.CoinPower;
+                power += coinPower;
         }
 
         return power;

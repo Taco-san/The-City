@@ -1,22 +1,15 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.Numerics;
 using Content.Server._City.Sanity;
 using Content.Shared._City.Combat;
 using Content.Shared.Camera;
 using Content.Shared.Damage;
-using Content.Shared.Damage.Components;
-using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Popups;
 using Content.Shared.Throwing;
 using Content.Shared.Weapons.Melee;
-using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
-using Robust.Shared.Map;
-using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
@@ -57,7 +50,7 @@ public sealed partial class ClashSystem : SharedClashSystem
     /// <summary>
     /// Pause between the blades meeting and the first round's coins being flipped.
     /// </summary>
-    public static readonly TimeSpan ClashPreDelay = TimeSpan.FromSeconds(0.3);
+    public static readonly TimeSpan ClashPreDelay = TimeSpan.FromSeconds(6.0); // TESTING: long pre-delay for solo multi-body testing. Default is 0.3.
 
     /// <summary>
     /// Consecutive tied rounds before the whole clash is called a tie.
@@ -69,38 +62,35 @@ public sealed partial class ClashSystem : SharedClashSystem
     /// </summary>
     public const int MaxRounds = 20;
 
-    // Movement. Knockback = final complete-loss push; round push/step = per lost coin.
-    public const float KnockbackDistance = 1f;
-    public const float KnockbackSpeed = 5f;
-    public const float RoundPushDistance = 0.4f;
-    public const float RoundPushSpeed = 4f;
-
-    // Camera kicks (strength in tiles of view offset).
-    public const float ClashStartKick = 0.15f;
-    public const float RoundLoseKick = 0.2f;
-    public const float DamageBaseHitKick = 0.2f;
-    public const float DamageCoinHitKick = 0.25f;
-    public const float ClashLoseKick = 0.5f;
-    public const float ClashTieKick = 0.25f;
-
-    public static readonly SoundSpecifier ClashStartSound = new SoundPathSpecifier("/Audio/Weapons/block_metal1.ogg");
-    public static readonly SoundSpecifier RoundTieSound = new SoundPathSpecifier("/Audio/Weapons/block_metal1.ogg", AudioParams.Default.WithPitchScale(1.3f).WithVolume(-4f));
-    public static readonly SoundSpecifier CoinBreakSound = new SoundPathSpecifier("/Audio/Effects/clang.ogg", AudioParams.Default.WithVolume(-2f));
-    public static readonly SoundSpecifier ClashTieSound = new SoundPathSpecifier("/Audio/Effects/clang.ogg");
-    public static readonly SoundSpecifier CoinHeadsSound = new SoundCollectionSpecifier("Coin", AudioParams.Default.WithPitchScale(1.25f));
-    public static readonly SoundSpecifier CoinTailsSound = new SoundCollectionSpecifier("Coin", AudioParams.Default.WithPitchScale(0.75f).WithVolume(-4f));
-
-    private readonly List<(EntityUid User, ActiveSwingComponent Swing)> _finishedSwings = new();
     private readonly List<Entity<ClashRollComponent>> _finishedClashes = new();
-    private readonly List<Entity<ActiveSwingComponent>> _pendingSwings = new();
+
+    private readonly record struct TeamClashContext(
+        EntityUid Primary,
+        int EffectiveBasePower,
+        int EffectiveCoinPower,
+        int OutnumberedGritBonus,
+        int EnemyPowerPenalty,
+        List<EntityUid> AssistCoinOwners);
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        InitializeAssist();
+    }
 
     protected override void OnSwingAttempt(EntityUid user, Entity<ClashWeaponComponent> weapon)
     {
         // Already winding up or locked in a clash: ignore extra swings until it resolves.
-        if (HasComp<ActiveSwingComponent>(user) || HasComp<ClashRollComponent>(user))
+        if (HasComp<ActiveSwingComponent>(user) || HasComp<ClashRollComponent>(user) || HasComp<ClashAssistComponent>(user))
             return;
 
         var direction = _transform.GetWorldRotation(user);
+
+        if (TryFindActiveClashTarget(user, direction, out var clashTarget))
+        {
+            TryJoinClash(user, weapon, clashTarget.Value);
+            return;
+        }
 
         if (TryFindOpposingSwing(user, direction, out var defender))
         {
@@ -127,87 +117,9 @@ public sealed partial class ClashSystem : SharedClashSystem
         base.Update(frameTime);
 
         var curTime = _timing.CurTime;
+        UpdateGrit(curTime);
         UpdateSwings(curTime);
         UpdateClashes(curTime);
-    }
-
-    private void UpdateSwings(TimeSpan curTime)
-    {
-        DetectSwingClashes();
-
-        var query = EntityQueryEnumerator<ActiveSwingComponent>();
-        _finishedSwings.Clear();
-
-        while (query.MoveNext(out var uid, out var swing))
-        {
-            if (swing.Clashed || swing.EndTime <= curTime)
-                _finishedSwings.Add((uid, swing));
-        }
-
-        foreach (var (uid, swing) in _finishedSwings)
-        {
-            if (!swing.Clashed)
-                ResolveUncontestedHit(uid, swing);
-
-            RemComp<ActiveSwingComponent>(uid);
-        }
-    }
-
-    /// <summary>
-    /// Two fighters who are both winding up clash as soon as either one is inside the other's telegraphed arc,
-    /// e.g. by walking into it, without anyone needing to swing again.
-    /// </summary>
-    private void DetectSwingClashes()
-    {
-        _pendingSwings.Clear();
-        var query = EntityQueryEnumerator<ActiveSwingComponent>();
-        while (query.MoveNext(out var uid, out var swing))
-        {
-            if (!swing.Clashed && !HasComp<ClashRollComponent>(uid))
-                _pendingSwings.Add((uid, swing));
-        }
-
-        for (var i = 0; i < _pendingSwings.Count; i++)
-        {
-            var a = _pendingSwings[i];
-            for (var j = i + 1; j < _pendingSwings.Count; j++)
-            {
-                // A clash started earlier in this loop consumes the swing.
-                if (a.Comp.Clashed)
-                    break;
-
-                var b = _pendingSwings[j];
-                if (b.Comp.Clashed)
-                    continue;
-
-                // Whoever has the other in their arc is the attacker.
-                if (InFrontalCone(a.Owner, a.Comp.Direction, b.Owner, out _))
-                    TryStartSwingClash(a, b.Owner);
-                else if (InFrontalCone(b.Owner, b.Comp.Direction, a.Owner, out _))
-                    TryStartSwingClash(b, a.Owner);
-            }
-        }
-    }
-
-    private void TryStartSwingClash(Entity<ActiveSwingComponent> attacker, EntityUid defender)
-    {
-        var weapon = attacker.Comp.Weapon;
-        if (TerminatingOrDeleted(weapon) || !TryComp<ClashWeaponComponent>(weapon, out var weaponComp))
-            return;
-
-        // Weapon was dropped or swapped during the wind-up.
-        if (weapon != attacker.Owner && GetWielder(weapon) != attacker.Owner)
-            return;
-
-        if (_mobState.IsIncapacitated(attacker.Owner) || _mobState.IsIncapacitated(defender))
-            return;
-
-        if (!StartClash(attacker.Owner, (weapon, weaponComp), defender))
-            return;
-
-        // The attacker's own wind-up is consumed by the clash too.
-        attacker.Comp.Clashed = true;
-        Dirty(attacker);
     }
 
     private void UpdateClashes(TimeSpan curTime)
@@ -225,6 +137,10 @@ public sealed partial class ClashSystem : SharedClashSystem
                 while (roll.ProcessedRounds < roll.Rounds.Count &&
                        curTime >= GetRoundDecideTime(roll, roll.ProcessedRounds))
                 {
+                    roll.PendingBonusCoinOwners.Clear();
+                    if (TryComp<ClashRollComponent>(roll.Opponent, out var oppRoll))
+                        oppRoll.PendingBonusCoinOwners.Clear();
+
                     ApplyRoundResult(uid, roll, roll.ProcessedRounds);
                     roll.ProcessedRounds++;
                 }
@@ -247,148 +163,6 @@ public sealed partial class ClashSystem : SharedClashSystem
         }
     }
 
-    private void PlayCoinSounds(EntityUid uid, ClashRollComponent roll, TimeSpan curTime)
-    {
-        while (roll.SoundRound < roll.Rounds.Count)
-        {
-            var coins = roll.Rounds[roll.SoundRound].Coins;
-            if (roll.SoundCoin >= coins.Count)
-            {
-                roll.SoundRound++;
-                roll.SoundCoin = 0;
-                continue;
-            }
-
-            if (curTime < GetCoinLandTime(roll, roll.SoundRound, roll.SoundCoin))
-                break;
-
-            _audio.PlayPvs(coins[roll.SoundCoin] ? CoinHeadsSound : CoinTailsSound, uid);
-            roll.SoundCoin++;
-        }
-
-        if (roll.SoundRound < roll.Rounds.Count)
-            return;
-
-        while (roll.SoundDamageCoin < roll.DamageCoins.Count)
-        {
-            if (curTime < GetDamageCoinLandTime(roll, roll.SoundDamageCoin))
-                break;
-
-            _audio.PlayPvs(roll.DamageCoins[roll.SoundDamageCoin] ? CoinHeadsSound : CoinTailsSound, uid);
-            roll.SoundDamageCoin++;
-        }
-    }
-
-    #region Targeting
-
-    /// <summary>
-    /// Is <paramref name="target"/> within <see cref="SharedClashSystem.ClashRange"/> and inside the frontal arc of <paramref name="user"/>?
-    /// </summary>
-    private bool InFrontalCone(EntityUid user, Angle facing, EntityUid target, out float distance)
-    {
-        distance = 0f;
-        var userPos = _transform.GetMapCoordinates(user);
-        var targetPos = _transform.GetMapCoordinates(target);
-
-        if (userPos.MapId != targetPos.MapId)
-            return false;
-
-        var delta = targetPos.Position - userPos.Position;
-        distance = delta.Length();
-        if (distance > ClashRange)
-            return false;
-
-        if (distance < 0.01f)
-            return true;
-
-        var diff = Angle.ShortestDistance(facing, delta.ToWorldAngle());
-        return Math.Abs(diff.Theta) <= ClashArc.Theta / 2;
-    }
-
-    /// <summary>
-    /// Finds the closest entity in front of <paramref name="user"/> with an unresolved swing.
-    /// </summary>
-    private bool TryFindOpposingSwing(EntityUid user, Angle facing, [NotNullWhen(true)] out EntityUid? defender)
-    {
-        defender = null;
-        var best = float.MaxValue;
-        var coords = _transform.GetMapCoordinates(user);
-
-        foreach (var other in _lookup.GetEntitiesInRange<ActiveSwingComponent>(coords, ClashRange))
-        {
-            if (other.Owner == user || other.Comp.Clashed || HasComp<ClashRollComponent>(other.Owner))
-                continue;
-
-            if (!InFrontalCone(user, facing, other.Owner, out var dist) || dist >= best)
-                continue;
-
-            best = dist;
-            defender = other.Owner;
-        }
-
-        return defender != null;
-    }
-
-    /// <summary>
-    /// Finds the closest damageable, living entity in front of <paramref name="user"/>.
-    /// </summary>
-    private EntityUid? FindHitTarget(EntityUid user, EntityUid weapon, Angle facing)
-    {
-        EntityUid? target = null;
-        var best = float.MaxValue;
-        var coords = _transform.GetMapCoordinates(user);
-
-        foreach (var other in _lookup.GetEntitiesInRange<DamageableComponent>(coords, ClashRange))
-        {
-            if (other.Owner == user || other.Owner == weapon || _mobState.IsDead(other.Owner))
-                continue;
-
-            if (!InFrontalCone(user, facing, other.Owner, out var dist) || dist >= best)
-                continue;
-
-            best = dist;
-            target = other.Owner;
-        }
-
-        return target;
-    }
-
-    #endregion
-
-    #region Uncontested hit
-
-    private void ResolveUncontestedHit(EntityUid user, ActiveSwingComponent swing)
-    {
-        if (TerminatingOrDeleted(user) || TerminatingOrDeleted(swing.Weapon) || _mobState.IsIncapacitated(user))
-            return;
-
-        // Weapon was dropped or swapped during the wind-up.
-        if (swing.Weapon != user && GetWielder(swing.Weapon) != user)
-            return;
-
-        if (!TryComp<MeleeWeaponComponent>(swing.Weapon, out var melee))
-            return;
-
-        SwingTowards(user, swing.Weapon, melee, swing.Direction);
-
-        var target = FindHitTarget(user, swing.Weapon, swing.Direction);
-        if (target == null)
-        {
-            _popup.PopupEntity(Loc.GetString("limbus-clash-miss"), user, user);
-            return;
-        }
-
-        var damage = _melee.GetDamage(swing.Weapon, user, melee);
-        _damageable.TryChangeDamage(target.Value, damage, origin: user);
-
-        _audio.PlayPvs(melee.HitSound ?? melee.SwingSound, target.Value);
-        _popup.PopupEntity(Loc.GetString("limbus-clash-strike-lands"), target.Value, PopupType.MediumCaution);
-    }
-
-    #endregion
-
-    #region Clash
-
     /// <summary>
     /// Starts a clash between <paramref name="attacker"/> (just swung) and <paramref name="defender"/> (mid wind-up).
     /// Every round is rolled now and played back over time; see <see cref="ApplyRoundResult"/> and <see cref="FinishClash"/>.
@@ -396,6 +170,10 @@ public sealed partial class ClashSystem : SharedClashSystem
     /// <returns>False if <paramref name="defender"/> has no valid wind-up to clash with.</returns>
     public bool StartClash(EntityUid attacker, Entity<ClashWeaponComponent> attackerWeapon, EntityUid defender)
     {
+        if (HasComp<ClashRollComponent>(attacker) || HasComp<ClashRollComponent>(defender) ||
+            HasComp<ClashAssistComponent>(attacker) || HasComp<ClashAssistComponent>(defender))
+            return false;
+
         if (!TryComp<ActiveSwingComponent>(defender, out var defenderSwing) ||
             !TryComp<ClashWeaponComponent>(defenderSwing.Weapon, out var defenderWeaponComp))
             return false;
@@ -410,51 +188,48 @@ public sealed partial class ClashSystem : SharedClashSystem
         var attackerStats = _stances.GetEffectiveStats(attackerWeapon.Owner, attackerWeapon.Comp);
         var defenderStats = _stances.GetEffectiveStats(defenderSwing.Weapon, defenderWeaponComp);
 
+        var attackerCoinOwners = CreatePrimaryCoinOwners(attacker, attackerStats.CoinCount);
+        var defenderCoinOwners = CreatePrimaryCoinOwners(defender, defenderStats.CoinCount);
+        var attackerGrit = GetGritBonus(attacker);
+        var defenderGrit = GetGritBonus(defender);
+        var attackerCtx = new TeamClashContext(attacker, attackerStats.BasePower + attackerGrit, attackerStats.CoinPower, attackerGrit, 0, new List<EntityUid>());
+        var defenderCtx = new TeamClashContext(defender, defenderStats.BasePower + defenderGrit, defenderStats.CoinPower, defenderGrit, 0, new List<EntityUid>());
+
         var attackerRounds = new List<ClashRound>();
         var defenderRounds = new List<ClashRound>();
-        var attackerFinal = SimulateClash(
-            attacker,
-            attackerStats,
-            defender,
-            defenderStats,
+        var attackerOwnersAfterRound = new List<List<EntityUid>>();
+        var defenderOwnersAfterRound = new List<List<EntityUid>>();
+
+        var attackerFinal = SimulateClashFromState(
+            attackerCtx,
+            defenderCtx,
+            new List<EntityUid>(attackerCoinOwners),
+            new List<EntityUid>(defenderCoinOwners),
+            initialTies: 0,
             attackerRounds,
             defenderRounds,
-            out var attackerRemaining,
-            out var defenderRemaining);
+            attackerOwnersAfterRound,
+            defenderOwnersAfterRound,
+            out var attackerRemainingOwners,
+            out var defenderRemainingOwners);
 
-        var attackerDamageCoins = new List<bool>();
-        var defenderDamageCoins = new List<bool>();
-        var attackerDamageBase = new DamageSpecifier();
-        var attackerDamagePerCoin = new DamageSpecifier();
-        var defenderDamageBase = new DamageSpecifier();
-        var defenderDamagePerCoin = new DamageSpecifier();
-        var damageRollCount = 0;
-
-        if (attackerFinal != ClashOutcome.Tie)
-        {
-            var attackerWon = attackerFinal == ClashOutcome.Win;
-            var (winner, winnerWeaponEntity, winnerStats, loser, remainingCoins) = attackerWon
-                ? (attacker, attackerWeapon.Owner, attackerStats, defender, attackerRemaining)
-                : (defender, defenderSwing.Weapon, defenderStats, attacker, defenderRemaining);
-
-            var maxDamage = ResolveWeaponMaxDamage(winner, winnerWeaponEntity, winnerStats);
-            CalculateClashDamageBreakdown(maxDamage, winnerStats.BasePower, winnerStats.CoinCount, out var damageBase, out var damagePerCoin);
-            var damageCoins = RollDamageCoins(winner, loser, remainingCoins);
-            damageRollCount = damageCoins.Count;
-
-            if (attackerWon)
-            {
-                attackerDamageCoins = damageCoins;
-                attackerDamageBase = damageBase;
-                attackerDamagePerCoin = damagePerCoin;
-            }
-            else
-            {
-                defenderDamageCoins = damageCoins;
-                defenderDamageBase = damageBase;
-                defenderDamagePerCoin = damagePerCoin;
-            }
-        }
+        ComputeDamagePhaseData(
+            attacker,
+            attackerWeapon.Owner,
+            attackerStats,
+            defender,
+            defenderSwing.Weapon,
+            defenderStats,
+            attackerFinal,
+            attackerRemainingOwners,
+            defenderRemainingOwners,
+            out var attackerDamageCoins,
+            out var defenderDamageCoins,
+            out var attackerDamageBase,
+            out var attackerDamagePerCoin,
+            out var defenderDamageBase,
+            out var defenderDamagePerCoin,
+            out var damageRollCount);
 
         var start = _timing.CurTime + ClashPreDelay;
         var resolve = start + GetClashDuration(attackerRounds) + GetDamageDuration(damageRollCount);
@@ -464,7 +239,10 @@ public sealed partial class ClashSystem : SharedClashSystem
             defender,
             attackerWeapon.Owner,
             attackerStats,
+            attackerGrit,
+            attackerCoinOwners,
             attackerRounds,
+            attackerOwnersAfterRound,
             attackerFinal,
             attackerDamageCoins,
             damageRollCount,
@@ -478,7 +256,10 @@ public sealed partial class ClashSystem : SharedClashSystem
             attacker,
             defenderSwing.Weapon,
             defenderStats,
+            defenderGrit,
+            defenderCoinOwners,
             defenderRounds,
+            defenderOwnersAfterRound,
             Invert(attackerFinal),
             defenderDamageCoins,
             damageRollCount,
@@ -489,39 +270,179 @@ public sealed partial class ClashSystem : SharedClashSystem
             false);
 
         // Impact of the blades meeting.
-        SwingAt(attacker, defender);
-        SwingAt(defender, attacker, flip: true);
-        Spawn(ClashSparksEffect, GetMidpoint(attacker, defender));
-        _audio.PlayPvs(ClashStartSound, attacker);
-        KickAway(attacker, defender, ClashStartKick);
-        KickAway(defender, attacker, ClashStartKick);
+        PlayClashStartAnimation(attacker, defender);
         _popup.PopupCoordinates(Loc.GetString("limbus-clash-start"), _transform.ToCoordinates(GetMidpoint(attacker, defender)), PopupType.LargeCaution);
         return true;
     }
 
     /// <summary>
-    /// Rolls every round of the clash. Each round both fighters flip all remaining coins; the lower power loses a
-    /// coin. Losing a round with one (or zero) coins left is a complete loss. Too many ties in a row is a draw.
+    /// A round has been decided. The loser's coin breaks, they're pushed back, and the winner steps in.
+    /// Called on the initiator; <paramref name="roll"/> is from the initiator's point of view.
     /// </summary>
-    /// <returns>The final outcome from the attacker's point of view.</returns>
-    private ClashOutcome SimulateClash(
-        EntityUid attacker,
-        EffectiveClashStats attackerStats,
-        EntityUid defender,
-        EffectiveClashStats defenderStats,
+    private void ApplyRoundResult(EntityUid self, ClashRollComponent roll, int roundIndex)
+    {
+        var opponent = roll.Opponent;
+        if (TerminatingOrDeleted(self) || TerminatingOrDeleted(opponent))
+            return;
+
+        TryComp<ClashRollComponent>(opponent, out var opponentRoll);
+        var round = roll.Rounds[roundIndex];
+
+        // The last round's swing is replaced by the final blow in FinishClash.
+        var lastRound = roundIndex == roll.Rounds.Count - 1;
+
+        // Alternate the arc direction each round so the exchange reads as back-and-forth strikes.
+        var flip = roundIndex % 2 == 0;
+
+        if (round.Outcome == ClashOutcome.Tie)
+        {
+            PlayRoundTieAnimation(self, roll, opponent, opponentRoll, lastRound, flip);
+            return;
+        }
+
+        var (winner, winnerRoll, loser, loserRoll) = round.Outcome == ClashOutcome.Win
+            ? (self, roll, opponent, opponentRoll)
+            : (opponent, opponentRoll, self, roll);
+
+        PlayRoundWinAnimation(winner, winnerRoll, loser, loserRoll, lastRound, flip);
+
+        // The last round's push is replaced by the complete-loss knockback in FinishClash.
+        if (lastRound)
+            return;
+
+        // Loser gives ground; winner (and any assisters) follow at the same speed to stay grouped.
+        var away = AwayFrom(loser, winner);
+        Throw(loser, away * RoundPushDistance, RoundPushSpeed);
+        Throw(winner, away * RoundPushDistance, RoundPushSpeed);
+        PushAssisters(winnerRoll, away);
+        PushAssisters(loserRoll, away);
+    }
+
+    /// <summary>
+    /// Applies the clash result after all rounds and any post-clash damage rolls finish:
+    /// on a win/loss, applies stagger, knockback, assister synergies, shared risk, and SP changes;
+    /// on a draw, knocks both fighters back.
+    /// </summary>
+    private void FinishClash(Entity<ClashRollComponent> ent)
+    {
+        var self = ent.Owner;
+        var roll = ent.Comp;
+        var opponent = roll.Opponent;
+
+        TryComp<ClashRollComponent>(opponent, out var opponentRoll);
+
+        var selfAssisters = SnapshotAndRemoveAssisters(roll.Assisters);
+        var opponentAssisters = opponentRoll != null
+            ? SnapshotAndRemoveAssisters(opponentRoll.Assisters)
+            : new List<AssisterSnapshot>();
+
+        RemComp<ClashRollComponent>(self);
+        if (opponentRoll != null)
+            RemComp<ClashRollComponent>(opponent);
+
+        if (TerminatingOrDeleted(self) || TerminatingOrDeleted(opponent) || opponentRoll == null ||
+            roll.Rounds.Count == 0 || opponentRoll.Rounds.Count == 0)
+            return;
+
+        _sanity.MarkInCombat(self);
+        _sanity.MarkInCombat(opponent);
+
+        if (roll.FinalOutcome == ClashOutcome.Tie)
+        {
+            var selfPower = roll.Rounds[^1].Power;
+            var opponentPower = opponentRoll.Rounds[^1].Power;
+
+            PlayClashTieAnimation(self, roll, opponent, opponentRoll);
+            _popup.PopupEntity(Loc.GetString("limbus-clash-tie", ("roll", selfPower)), self, PopupType.Medium);
+            _popup.PopupEntity(Loc.GetString("limbus-clash-tie", ("roll", opponentPower)), opponent, PopupType.Medium);
+            Knockback(self, opponent);
+            Knockback(opponent, self);
+            KickAway(self, opponent, ClashTieKick);
+            KickAway(opponent, self, ClashTieKick);
+            return;
+        }
+
+        var selfWon = roll.FinalOutcome == ClashOutcome.Win;
+        var (winner, winnerRoll, loser, winnerAssisters, loserAssisters) = selfWon
+            ? (self, roll, opponent, selfAssisters, opponentAssisters)
+            : (opponent, opponentRoll, self, opponentAssisters, selfAssisters);
+
+        var totalDamage = GetTotalDamage(winnerRoll).ToString("0.#", CultureInfo.InvariantCulture);
+        _popup.PopupEntity(Loc.GetString("city-clash-win-damage", ("damage", totalDamage)), winner, PopupType.Medium);
+        _popup.PopupEntity(Loc.GetString("city-clash-lose-damage", ("damage", totalDamage)), loser, PopupType.LargeCaution);
+
+        var isOutnumberedWin = winnerAssisters.Count < loserAssisters.Count;
+        var extraStagger = TimeSpan.Zero;
+        var staggerSpeedMod = StaggerSpeedModifier;
+
+        if (winnerAssisters.Count > 0)
+            ApplyWinnerAssisterEffects(winner, loser, winnerAssisters, ref extraStagger, ref staggerSpeedMod);
+
+        var staggerDuration = StaggerDuration + extraStagger;
+        _movementMod.TryUpdateMovementSpeedModDuration(loser, StaggerStatusEffect, staggerDuration, staggerSpeedMod);
+        Knockback(loser, winner);
+        KickAway(loser, winner, ClashLoseKick);
+
+        var loseDrain = _random.Next(MinClashSpChange, MaxClashSpChange + 1);
+        _sanity.AdjustSanity(loser, -loseDrain);
+
+        if (isOutnumberedWin)
+        {
+            ApplyOutnumberedWinEffects(winner, winnerAssisters.Count, loserAssisters);
+        }
+        else
+        {
+            var winGain = _random.Next(MinClashSpChange, MaxClashSpChange + 1);
+            _sanity.AdjustSanity(winner, winGain);
+        }
+    }
+
+    public float GetHeadsProbability(EntityUid user, EntityUid opponent)
+    {
+        return _sanity.GetHeadsProbability(user, opponent);
+    }
+
+    #region Simulation & Roll State
+
+    private static List<EntityUid> CreatePrimaryCoinOwners(EntityUid primary, int coinCount)
+    {
+        var list = new List<EntityUid>(Math.Max(0, coinCount));
+        for (var i = 0; i < coinCount; i++)
+            list.Add(primary);
+        return list;
+    }
+
+    /// <summary>
+    /// Rolls rounds from the given remaining coin owners and tie streak until one side has no coins left
+    /// or consecutive ties reach <see cref="MaxConsecutiveTies"/>.
+    /// </summary>
+    private ClashOutcome SimulateClashFromState(
+        TeamClashContext attackerCtx,
+        TeamClashContext defenderCtx,
+        List<EntityUid> attackerCoinOwners,
+        List<EntityUid> defenderCoinOwners,
+        int initialTies,
         List<ClashRound> attackerRounds,
         List<ClashRound> defenderRounds,
-        out int attackerRemainingCoins,
-        out int defenderRemainingCoins)
+        List<List<EntityUid>> attackerOwnersAfterRound,
+        List<List<EntityUid>> defenderOwnersAfterRound,
+        out List<EntityUid> attackerRemainingOwners,
+        out List<EntityUid> defenderRemainingOwners)
     {
-        var attackerCoins = attackerStats.CoinCount;
-        var defenderCoins = defenderStats.CoinCount;
-        var ties = 0;
+        var ties = initialTies;
 
-        for (var i = 0; i < MaxRounds; i++)
+        while (attackerRounds.Count < MaxRounds)
         {
-            var a = RollRound(attacker, defender, attackerStats, attackerCoins);
-            var d = RollRound(defender, attacker, defenderStats, defenderCoins);
+            var a = RollRound(
+                defenderCtx.Primary,
+                attackerCtx.EffectiveBasePower,
+                attackerCtx.EffectiveCoinPower,
+                attackerCoinOwners);
+            var d = RollRound(
+                attackerCtx.Primary,
+                defenderCtx.EffectiveBasePower,
+                defenderCtx.EffectiveCoinPower,
+                defenderCoinOwners);
             var roundMaxCoins = Math.Max(a.Coins.Count, d.Coins.Count);
             a.RoundMaxCoins = roundMaxCoins;
             d.RoundMaxCoins = roundMaxCoins;
@@ -531,11 +452,13 @@ public sealed partial class ClashSystem : SharedClashSystem
                 a.Outcome = d.Outcome = ClashOutcome.Tie;
                 attackerRounds.Add(a);
                 defenderRounds.Add(d);
+                attackerOwnersAfterRound.Add(new List<EntityUid>(attackerCoinOwners));
+                defenderOwnersAfterRound.Add(new List<EntityUid>(defenderCoinOwners));
 
                 if (++ties >= MaxConsecutiveTies)
                 {
-                    attackerRemainingCoins = attackerCoins;
-                    defenderRemainingCoins = defenderCoins;
+                    attackerRemainingOwners = attackerCoinOwners;
+                    defenderRemainingOwners = defenderCoinOwners;
                     return ClashOutcome.Tie;
                 }
 
@@ -549,83 +472,79 @@ public sealed partial class ClashSystem : SharedClashSystem
             attackerRounds.Add(a);
             defenderRounds.Add(d);
 
-            // The loser loses a coin. No coin left to clash with = complete loss.
+            // The loser loses their last remaining coin. No coin left = complete loss.
             if (attackerWon)
             {
-                if (defenderCoins <= 1)
+                if (defenderCoinOwners.Count > 0)
+                    defenderCoinOwners.RemoveAt(defenderCoinOwners.Count - 1);
+
+                attackerOwnersAfterRound.Add(new List<EntityUid>(attackerCoinOwners));
+                defenderOwnersAfterRound.Add(new List<EntityUid>(defenderCoinOwners));
+
+                if (defenderCoinOwners.Count == 0)
                 {
-                    attackerRemainingCoins = attackerCoins;
-                    defenderRemainingCoins = 0;
+                    attackerRemainingOwners = attackerCoinOwners;
+                    defenderRemainingOwners = defenderCoinOwners;
                     return ClashOutcome.Win;
                 }
-
-                defenderCoins--;
             }
             else
             {
-                if (attackerCoins <= 1)
+                if (attackerCoinOwners.Count > 0)
+                    attackerCoinOwners.RemoveAt(attackerCoinOwners.Count - 1);
+
+                attackerOwnersAfterRound.Add(new List<EntityUid>(attackerCoinOwners));
+                defenderOwnersAfterRound.Add(new List<EntityUid>(defenderCoinOwners));
+
+                if (attackerCoinOwners.Count == 0)
                 {
-                    attackerRemainingCoins = 0;
-                    defenderRemainingCoins = defenderCoins;
+                    attackerRemainingOwners = attackerCoinOwners;
+                    defenderRemainingOwners = defenderCoinOwners;
                     return ClashOutcome.Lose;
                 }
-
-                attackerCoins--;
             }
         }
 
-        attackerRemainingCoins = attackerCoins;
-        defenderRemainingCoins = defenderCoins;
+        attackerRemainingOwners = attackerCoinOwners;
+        defenderRemainingOwners = defenderCoinOwners;
         return ClashOutcome.Tie;
     }
 
-    private DamageSpecifier ResolveWeaponMaxDamage(EntityUid user, EntityUid weaponEntity, EffectiveClashStats stats)
+    private ClashRound RollRound(
+        EntityUid enemyPrimary,
+        int effectiveBasePower,
+        int effectiveCoinPower,
+        List<EntityUid> coinOwners)
     {
-        if (!stats.MaxDamage.Empty && stats.MaxDamage.AnyPositive())
-            return stats.MaxDamage.Clone();
-
-        if (TryComp<MeleeWeaponComponent>(weaponEntity, out var melee))
+        var round = new ClashRound
         {
-            var meleeDamage = _melee.GetDamage(weaponEntity, user, melee);
-            if (!meleeDamage.Empty && meleeDamage.AnyPositive())
-                return meleeDamage;
-        }
+            Power = effectiveBasePower,
+            RoundBasePower = effectiveBasePower,
+            RoundCoinPower = effectiveCoinPower,
+        };
 
-        if (_proto.TryIndex(stats.ClashDamageType, out DamageTypePrototype? damageType))
-            return new DamageSpecifier(damageType, Math.Max(stats.BasePower, 1));
-
-        return new DamageSpecifier();
-    }
-
-    private List<bool> RollDamageCoins(EntityUid winner, EntityUid loser, int remainingCoins)
-    {
-        var coins = new List<bool>(Math.Max(0, remainingCoins));
-        if (remainingCoins <= 0)
-            return coins;
-
-        var headsChance = GetHeadsProbability(winner, loser);
-        for (var i = 0; i < remainingCoins; i++)
+        for (var i = 0; i < coinOwners.Count; i++)
         {
-            coins.Add(_random.Prob(headsChance));
-        }
-
-        return coins;
-    }
-
-    private ClashRound RollRound(EntityUid user, EntityUid opponent, EffectiveClashStats stats, int coinCount)
-    {
-        var headsChance = GetHeadsProbability(user, opponent);
-        var round = new ClashRound { Power = stats.BasePower };
-
-        for (var i = 0; i < coinCount; i++)
-        {
+            var headsChance = GetHeadsProbability(coinOwners[i], enemyPrimary);
             var heads = _random.Prob(headsChance);
             round.Coins.Add(heads);
             if (heads)
-                round.Power += stats.CoinPower;
+                round.Power += effectiveCoinPower;
         }
 
         return round;
+    }
+
+    private static int CountHeads(List<bool> coins)
+    {
+        var count = 0;
+        for (var i = 0; i < coins.Count; i++)
+        {
+            if (coins[i])
+                count++;
+        }
+
+        return count;
     }
 
     private static ClashOutcome Invert(ClashOutcome outcome)
@@ -643,7 +562,10 @@ public sealed partial class ClashSystem : SharedClashSystem
         EntityUid opponent,
         EntityUid weaponEntity,
         EffectiveClashStats stats,
+        int gritBonus,
+        List<EntityUid> initialCoinOwners,
         List<ClashRound> rounds,
+        List<List<EntityUid>> coinOwnersAfterRound,
         ClashOutcome finalOutcome,
         List<bool> damageCoins,
         int damageRollCount,
@@ -655,8 +577,11 @@ public sealed partial class ClashSystem : SharedClashSystem
     {
         var roll = EnsureComp<ClashRollComponent>(uid);
         roll.Opponent = opponent;
+        roll.Assisters = new List<EntityUid>();
+        roll.OutnumberedGritBonus = gritBonus;
+        roll.EnemyPowerPenalty = 0;
         roll.Weapon = weaponEntity;
-        roll.BasePower = stats.BasePower;
+        roll.BasePower = stats.BasePower + gritBonus;
         roll.CoinPower = stats.CoinPower;
         roll.StartCoins = stats.CoinCount;
         roll.Rounds = rounds;
@@ -668,6 +593,10 @@ public sealed partial class ClashSystem : SharedClashSystem
         roll.StartTime = start;
         roll.ResolveTime = resolve;
         roll.Initiator = initiator;
+        roll.PrimaryStats = stats;
+        roll.InitialCoinOwners = new List<EntityUid>(initialCoinOwners);
+        roll.PendingBonusCoinOwners = new List<EntityUid>();
+        roll.CoinOwnersAfterRound = coinOwnersAfterRound;
         roll.DamageBase = damageBase;
         roll.DamagePerCoin = damagePerCoin;
         roll.DamageBaseApplied = false;
@@ -679,310 +608,23 @@ public sealed partial class ClashSystem : SharedClashSystem
         Dirty(uid, roll);
     }
 
-    /// <summary>
-    /// A round has been decided. The loser's coin breaks, they're pushed back, and the winner steps in.
-    /// Called on the initiator; <paramref name="roll"/> is from the initiator's point of view.
-    /// </summary>
-    private void ApplyRoundResult(EntityUid self, ClashRollComponent roll, int roundIndex)
+    private static void ApplyUpdatedRollOutcome(
+        ClashRollComponent roll,
+        ClashOutcome finalOutcome,
+        List<bool> damageCoins,
+        int damageRollCount,
+        DamageSpecifier damageBase,
+        DamageSpecifier damagePerCoin,
+        TimeSpan resolve)
     {
-        var opponent = roll.Opponent;
-        if (TerminatingOrDeleted(self) || TerminatingOrDeleted(opponent))
-            return;
-
-        var round = roll.Rounds[roundIndex];
-        var mid = GetMidpoint(self, opponent);
-        Spawn(ClashSparksEffect, mid);
-
-        // The last round's swing is replaced by the final blow in FinishClash.
-        var lastRound = roundIndex == roll.Rounds.Count - 1;
-
-        // Alternate the arc direction each round so the exchange reads as back-and-forth strikes.
-        var flip = roundIndex % 2 == 0;
-
-        if (round.Outcome == ClashOutcome.Tie)
-        {
-            if (!lastRound)
-            {
-                SwingAt(self, opponent, flip);
-                SwingAt(opponent, self, !flip);
-            }
-
-            _audio.PlayPvs(RoundTieSound, self);
-            return;
-        }
-
-        var (winner, loser) = round.Outcome == ClashOutcome.Win ? (self, opponent) : (opponent, self);
-
-        if (!lastRound)
-        {
-            SwingAt(winner, loser, flip);
-            GuardAgainst(loser, winner, flip);
-        }
-
-        _audio.PlayPvs(CoinBreakSound, loser);
-        KickAway(loser, winner, RoundLoseKick);
-
-        // The last round's push is replaced by the complete-loss knockback in FinishClash.
-        if (lastRound)
-            return;
-
-        // Loser gives ground; winner follows at the same speed to close the gap.
-        var away = AwayFrom(loser, winner);
-        Throw(loser, away * RoundPushDistance, RoundPushSpeed);
-        Throw(winner, away * RoundPushDistance, RoundPushSpeed);
-    }
-
-    /// <summary>
-    /// Advances the post-clash damage phase: deals the opening guaranteed base hit, then flips through
-    /// each leftover coin as it lands. Called on the initiator.
-    /// </summary>
-    private void UpdateDamagePhase(EntityUid self, ClashRollComponent roll, TimeSpan curTime)
-    {
-        if (roll.FinalOutcome == ClashOutcome.Tie || !TryComp<ClashRollComponent>(roll.Opponent, out var opponentRoll))
-            return;
-
-        var (winner, winnerRoll, loser) = roll.FinalOutcome == ClashOutcome.Win
-            ? (self, roll, roll.Opponent)
-            : (roll.Opponent, opponentRoll, self);
-
-        if (!winnerRoll.DamageBaseApplied)
-        {
-            winnerRoll.DamageBaseApplied = true;
-            ApplyDamageBaseHit(winner, winnerRoll, loser);
-        }
-
-        while (winnerRoll.ProcessedDamageCoins < winnerRoll.DamageCoins.Count &&
-               curTime >= GetDamageCoinLandTime(winnerRoll, winnerRoll.ProcessedDamageCoins))
-        {
-            ApplyDamageCoinHit(winner, winnerRoll, loser, winnerRoll.ProcessedDamageCoins);
-            winnerRoll.ProcessedDamageCoins++;
-        }
-    }
-
-    private void ApplyDamageBaseHit(EntityUid winner, ClashRollComponent winnerRoll, EntityUid loser)
-    {
-        if (TerminatingOrDeleted(winner) || TerminatingOrDeleted(loser) || _mobState.IsIncapacitated(winner))
-            return;
-
-        if (!winnerRoll.DamageBase.AnyPositive())
-            return;
-
-        SwingAt(winner, loser, flip: false, roll: winnerRoll);
-        ApplyDamageStrike(winner, winnerRoll, loser, winnerRoll.DamageBase, DamageBaseHitKick);
-    }
-
-    private void ApplyDamageCoinHit(EntityUid winner, ClashRollComponent winnerRoll, EntityUid loser, int coinIndex)
-    {
-        if (TerminatingOrDeleted(winner) || TerminatingOrDeleted(loser) || _mobState.IsIncapacitated(winner))
-            return;
-
-        var flip = coinIndex % 2 == 1;
-        SwingAt(winner, loser, flip, roll: winnerRoll);
-
-        if (winnerRoll.DamageCoins[coinIndex])
-        {
-            ApplyDamageStrike(winner, winnerRoll, loser, winnerRoll.DamagePerCoin, DamageCoinHitKick);
-            return;
-        }
-
-        var glanceSound = TryGetClashWeapon(winner, winnerRoll, out _, out var melee) ? melee.SwingSound : null;
-        _audio.PlayPvs(glanceSound ?? RoundTieSound, loser);
-    }
-
-    private void ApplyDamageStrike(
-        EntityUid winner,
-        ClashRollComponent winnerRoll,
-        EntityUid loser,
-        DamageSpecifier damage,
-        float kickStrength)
-    {
-        if (damage.AnyPositive())
-            _damageable.TryChangeDamage(loser, damage, origin: winner);
-
-        if (TryGetClashWeapon(winner, winnerRoll, out _, out var winnerMelee))
-            _audio.PlayPvs(winnerMelee.HitSound ?? ClashStartSound, loser);
-
-        Spawn(ClashSparksEffect, _transform.GetMapCoordinates(loser));
-        KickAway(loser, winner, kickStrength);
-    }
-
-    /// <summary>
-    /// Applies the clash result after all rounds and any post-clash damage rolls finish:
-    /// on a win/loss, applies stagger, knockback, damage summary popups, and SP change;
-    /// on a draw, knocks both fighters back.
-    /// </summary>
-    private void FinishClash(Entity<ClashRollComponent> ent)
-    {
-        var self = ent.Owner;
-        var roll = ent.Comp;
-        var opponent = roll.Opponent;
-
-        TryComp<ClashRollComponent>(opponent, out var opponentRoll);
-        RemComp<ClashRollComponent>(self);
-        if (opponentRoll != null)
-            RemComp<ClashRollComponent>(opponent);
-
-        if (TerminatingOrDeleted(self) || TerminatingOrDeleted(opponent) || opponentRoll == null ||
-            roll.Rounds.Count == 0 || opponentRoll.Rounds.Count == 0)
-            return;
-
-        _sanity.MarkInCombat(self);
-        _sanity.MarkInCombat(opponent);
-
-        if (roll.FinalOutcome == ClashOutcome.Tie)
-        {
-            var selfPower = roll.Rounds[^1].Power;
-            var opponentPower = opponentRoll.Rounds[^1].Power;
-
-            SwingAt(self, opponent, roll: roll);
-            SwingAt(opponent, self, flip: true, roll: opponentRoll);
-            Spawn(ClashSparksEffect, GetMidpoint(self, opponent));
-            _audio.PlayPvs(ClashTieSound, self);
-            _popup.PopupEntity(Loc.GetString("limbus-clash-tie", ("roll", selfPower)), self, PopupType.Medium);
-            _popup.PopupEntity(Loc.GetString("limbus-clash-tie", ("roll", opponentPower)), opponent, PopupType.Medium);
-            Knockback(self, opponent);
-            Knockback(opponent, self);
-            KickAway(self, opponent, ClashTieKick);
-            KickAway(opponent, self, ClashTieKick);
-            return;
-        }
-
-        var selfWon = roll.FinalOutcome == ClashOutcome.Win;
-        var (winner, winnerRoll, loser) = selfWon
-            ? (self, roll, opponent)
-            : (opponent, opponentRoll, self);
-
-        var totalDamage = GetTotalDamage(winnerRoll).ToString("0.#", CultureInfo.InvariantCulture);
-        _popup.PopupEntity(Loc.GetString("city-clash-win-damage", ("damage", totalDamage)), winner, PopupType.Medium);
-        _popup.PopupEntity(Loc.GetString("city-clash-lose-damage", ("damage", totalDamage)), loser, PopupType.LargeCaution);
-
-        _movementMod.TryUpdateMovementSpeedModDuration(loser, StaggerStatusEffect, StaggerDuration, StaggerSpeedModifier);
-        Knockback(loser, winner);
-        KickAway(loser, winner, ClashLoseKick);
-
-        var winGain = _random.Next(MinClashSpChange, MaxClashSpChange + 1);
-        var loseDrain = _random.Next(MinClashSpChange, MaxClashSpChange + 1);
-        _sanity.AdjustSanity(winner, winGain);
-        _sanity.AdjustSanity(loser, -loseDrain);
-    }
-
-    public float GetHeadsProbability(EntityUid user, EntityUid opponent)
-    {
-        return _sanity.GetHeadsProbability(user, opponent);
-    }
-
-    #endregion
-
-    #region Effects
-
-    private bool TryGetClashWeapon(
-        EntityUid user,
-        ClashRollComponent? roll,
-        out EntityUid weapon,
-        [NotNullWhen(true)] out MeleeWeaponComponent? melee)
-    {
-        if (roll != null &&
-            roll.Weapon.IsValid() &&
-            !TerminatingOrDeleted(roll.Weapon) &&
-            TryComp(roll.Weapon, out melee))
-        {
-            weapon = roll.Weapon;
-            return true;
-        }
-
-        return _melee.TryGetWeapon(user, out weapon, out melee);
-    }
-
-    /// <summary>
-    /// Plays the vanilla melee swing (user lunge + weapon arc) from <paramref name="user"/> towards <paramref name="target"/>,
-    /// using the weapon from the active clash (or whatever melee weapon they currently wield).
-    /// </summary>
-    private void SwingAt(EntityUid user, EntityUid target, bool flip = false, ClashRollComponent? roll = null)
-    {
-        if (TerminatingOrDeleted(user))
-            return;
-
-        roll ??= CompOrNull<ClashRollComponent>(user);
-        if (!TryGetClashWeapon(user, roll, out var weapon, out var melee))
-            return;
-
-        var dir = -AwayFrom(user, target);
-        SwingTowards(user, weapon, melee, dir.ToWorldAngle(), flip);
-    }
-
-    /// <summary>
-    /// Plays the vanilla melee swing (user lunge + weapon arc) in world direction <paramref name="direction"/>.
-    /// Vanilla never plays it for clash weapons because their <see cref="Content.Shared.Weapons.Melee.Events.AttemptMeleeEvent"/>
-    /// is cancelled, so the server sends it to every client, including the swinger.
-    /// </summary>
-    private void SwingTowards(EntityUid user, EntityUid weapon, MeleeWeaponComponent melee, Angle direction, bool flip = false)
-    {
-        if (!TryComp(user, out TransformComponent? xform))
-            return;
-
-        // Same conversion as SharedMeleeWeaponSystem.DoLungeAnimation: world point -> user-local lunge offset,
-        // drawn just short of the reach so it doesn't look like it connects when it doesn't.
-        const float bufferLength = 0.2f;
-        var worldTarget = _transform.GetWorldPosition(xform) + direction.ToWorldVec() * (ClashRange - bufferLength);
-        var localPos = Vector2.Transform(worldTarget, _transform.GetInvWorldMatrix(xform));
-        localPos = xform.LocalRotation.RotateVec(localPos);
-
-        if (localPos.LengthSquared() <= 0f)
-            return;
-
-        var arc = flip ? -melee.Angle : melee.Angle;
-        _melee.DoLunge(user, weapon, arc, localPos, melee.WideAnimation, predicted: false);
-    }
-
-    /// <summary>
-    /// Tells clients to display the defender holding their blade in a guarding stance facing <paramref name="attacker"/>.
-    /// </summary>
-    private void GuardAgainst(EntityUid defender, EntityUid attacker, bool flip, ClashRollComponent? roll = null)
-    {
-        if (TerminatingOrDeleted(defender))
-            return;
-
-        roll ??= CompOrNull<ClashRollComponent>(defender);
-        if (!TryGetClashWeapon(defender, roll, out var weapon, out _))
-            return;
-
-        var dir = -AwayFrom(defender, attacker);
-        var duration = (float) Math.Max(0.2, Math.Min(RoundResultHold.TotalSeconds - 0.05, 0.70));
-        RaiseNetworkEvent(
-            new ClashGuardEvent(GetNetEntity(defender), GetNetEntity(weapon), dir.ToWorldAngle(), flip, duration),
-            Filter.Pvs(defender, entityManager: EntityManager));
-    }
-
-    private MapCoordinates GetMidpoint(EntityUid a, EntityUid b)
-    {
-        var posA = _transform.GetMapCoordinates(a);
-        var posB = _transform.GetMapCoordinates(b);
-        return posA.MapId == posB.MapId ? new MapCoordinates((posA.Position + posB.Position) / 2, posA.MapId) : posA;
-    }
-
-    private Vector2 AwayFrom(EntityUid target, EntityUid source)
-    {
-        var dir = _transform.GetWorldPosition(target) - _transform.GetWorldPosition(source);
-        if (dir.LengthSquared() < 0.0001f)
-            dir = _random.NextAngle().ToVec();
-
-        return Vector2.Normalize(dir);
-    }
-
-    private void KickAway(EntityUid target, EntityUid source, float strength)
-    {
-        _recoil.KickCamera(target, AwayFrom(target, source) * strength);
-    }
-
-    private void Knockback(EntityUid target, EntityUid source)
-    {
-        Throw(target, AwayFrom(target, source) * KnockbackDistance, KnockbackSpeed);
-    }
-
-    private void Throw(EntityUid target, Vector2 offset, float speed)
-    {
-        _throwing.TryThrow(target, offset, speed, null,
-            pushbackRatio: 0f, recoil: false, animated: false, playSound: false, doSpin: false);
+        roll.FinalOutcome = finalOutcome;
+        roll.DamageCoins = damageCoins;
+        roll.DamageRollCount = damageRollCount;
+        roll.DamageBase = damageBase;
+        roll.DamagePerCoin = damagePerCoin;
+        roll.DamageBaseAmount = damageBase.GetTotal().Float();
+        roll.DamagePerCoinAmount = damagePerCoin.GetTotal().Float();
+        roll.ResolveTime = resolve;
     }
 
     #endregion

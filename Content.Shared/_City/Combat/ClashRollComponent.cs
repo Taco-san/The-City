@@ -37,6 +37,18 @@ public sealed partial class ClashRound
     /// </summary>
     [DataField]
     public int RoundMaxCoins;
+
+    /// <summary>
+    /// Effective base power for this round (snapshotted so mid-clash joining doesn't alter earlier rounds).
+    /// </summary>
+    [DataField]
+    public int RoundBasePower;
+
+    /// <summary>
+    /// Effective coin power for this round (snapshotted so mid-clash joining doesn't alter earlier rounds).
+    /// </summary>
+    [DataField]
+    public int RoundCoinPower;
 }
 
 /// <summary>
@@ -50,6 +62,24 @@ public sealed partial class ClashRollComponent : Component
 {
     [DataField, AutoNetworkedField]
     public EntityUid Opponent;
+
+    /// <summary>
+    /// Assisters fighting alongside this primary clasher.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public List<EntityUid> Assisters = new();
+
+    /// <summary>
+    /// Outnumbered Grit base power bonus active on this side.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public int OutnumberedGritBonus;
+
+    /// <summary>
+    /// Total base power penalty applied to this side by enemy Pierce assisters.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public int EnemyPowerPenalty;
 
     /// <summary>
     /// The weapon used by this fighter when the clash began.
@@ -167,4 +197,28 @@ public sealed partial class ClashRollComponent : Component
     /// </summary>
     [ViewVariables]
     public int SoundDamageCoin;
+
+    /// <summary>
+    /// Base effective stats of the primary clasher before team modifiers. Server-only.
+    /// </summary>
+    [ViewVariables]
+    public EffectiveClashStats PrimaryStats;
+
+    /// <summary>
+    /// Coin owners this fighter started round 0 with (before round 0 resolved). Server-only.
+    /// </summary>
+    [ViewVariables]
+    public List<EntityUid> InitialCoinOwners = new();
+
+    /// <summary>
+    /// Bonus coin owners added by assisters who joined during the currently undecided round. Server-only.
+    /// </summary>
+    [ViewVariables]
+    public List<EntityUid> PendingBonusCoinOwners = new();
+
+    /// <summary>
+    /// Surviving coin owners after each simulated round index, for mid-clash re-simulation. Server-only.
+    /// </summary>
+    [ViewVariables]
+    public List<List<EntityUid>> CoinOwnersAfterRound = new();
 }

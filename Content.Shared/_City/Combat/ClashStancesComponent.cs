@@ -7,6 +7,55 @@ using Robust.Shared.Prototypes;
 namespace Content.Shared._City.Combat;
 
 /// <summary>
+/// Bonuses contributed when assisting an ally's clash with this weapon or stance.
+/// Combat roll modifiers add onto the assisted primary fighter's clash stats.
+/// </summary>
+[DataDefinition]
+public sealed partial class ClashAssistStats
+{
+    [DataField]
+    public int BasePower;
+
+    [DataField]
+    public int CoinPower;
+
+    [DataField]
+    public int CoinCount;
+
+    [DataField]
+    public int EnemyPowerPenalty;
+
+    [DataField]
+    public int FlankEnemyPowerPenalty;
+
+    [DataField]
+    public float WinBonusDamageScale;
+
+    [DataField]
+    public int WinEnemySpDrain;
+
+    [DataField]
+    public TimeSpan WinExtraStaggerDuration = TimeSpan.Zero;
+
+    [DataField]
+    public float? WinStaggerSpeedModifier;
+
+    [DataField]
+    public float WinCleaveKnockbackRadius;
+
+    public bool HasAnyStat =>
+        BasePower != 0 ||
+        CoinPower != 0 ||
+        CoinCount != 0 ||
+        EnemyPowerPenalty != 0 ||
+        FlankEnemyPowerPenalty != 0 ||
+        WinBonusDamageScale > 0f ||
+        WinEnemySpDrain > 0 ||
+        WinExtraStaggerDuration > TimeSpan.Zero ||
+        WinCleaveKnockbackRadius > 0f;
+}
+
+/// <summary>
 /// A single fighting stance on a <see cref="ClashWeaponComponent"/>.
 /// Base power always comes from the weapon itself; stances vary coin power, max coins,
 /// and optionally override damage, wind-up duration, or sin affinity.
@@ -34,6 +83,9 @@ public sealed partial class ClashStance
 
     [DataField]
     public SinAffinity? SinAffinity;
+
+    [DataField]
+    public ClashAssistStats? Assist;
 }
 
 /// <summary>
@@ -50,7 +102,8 @@ public readonly record struct EffectiveClashStats(
     ProtoId<DamageTypePrototype> ClashDamageType,
     LocId? StanceName,
     int ActiveStanceIndex,
-    int StanceCount)
+    int StanceCount,
+    ClashAssistStats Assist)
 {
     public int MinPower => BasePower;
     public int MaxPower => BasePower + CoinCount * CoinPower;

@@ -49,7 +49,7 @@ public sealed class SharedClashStanceSystem : EntitySystem
             return;
 
         // Disallow stance changes while committed to a wind-up or an active clash.
-        if (HasComp<ActiveSwingComponent>(user) || HasComp<ClashRollComponent>(user))
+        if (HasComp<ActiveSwingComponent>(user) || HasComp<ClashRollComponent>(user) || HasComp<ClashAssistComponent>(user))
             return;
 
         if (!_hands.TryGetActiveItem(user, out var weapon))
@@ -91,6 +91,37 @@ public sealed class SharedClashStanceSystem : EntitySystem
     }
 
     /// <summary>
+    /// Formats non-zero combat assist modifiers for HUD/overlay/examine display.
+    /// </summary>
+    public static string FormatAssistSummary(ClashAssistStats assist)
+    {
+        return FormatAssistSummary(
+            assist.BasePower,
+            assist.CoinPower,
+            assist.CoinCount,
+            assist.EnemyPowerPenalty + assist.FlankEnemyPowerPenalty);
+    }
+
+    public static string FormatAssistSummary(int basePower, int coinPower, int coinCount, int enemyPenalty)
+    {
+        var parts = new List<string>(4);
+
+        if (basePower != 0)
+            parts.Add(Robust.Shared.Localization.Loc.GetString("city-clash-assist-stat-base", ("value", basePower)));
+
+        if (coinPower != 0)
+            parts.Add(Robust.Shared.Localization.Loc.GetString("city-clash-assist-stat-coin", ("value", coinPower)));
+
+        if (coinCount != 0)
+            parts.Add(Robust.Shared.Localization.Loc.GetString("city-clash-assist-stat-coins", ("value", coinCount)));
+
+        if (enemyPenalty != 0)
+            parts.Add(Robust.Shared.Localization.Loc.GetString("city-clash-assist-stat-penalty", ("value", enemyPenalty)));
+
+        return string.Join(", ", parts);
+    }
+
+    /// <summary>
     /// Resolves the effective clash stats for <paramref name="weapon"/>, keeping <see cref="ClashWeaponComponent.BasePower"/>
     /// constant across all stances and applying any active stance overrides.
     /// </summary>
@@ -103,6 +134,7 @@ public sealed class SharedClashStanceSystem : EntitySystem
         {
             var index = Math.Clamp(stancesComp.ActiveStanceIndex, 0, stancesComp.Stances.Count - 1);
             var stance = stancesComp.Stances[index];
+            var damageType = stance.ClashDamageType ?? weaponComp.ClashDamageType;
 
             return new EffectiveClashStats(
                 BasePower: weaponComp.BasePower,
@@ -111,10 +143,11 @@ public sealed class SharedClashStanceSystem : EntitySystem
                 WindupDuration: stance.WindupDuration ?? weaponComp.WindupDuration,
                 SinAffinity: stance.SinAffinity ?? weaponComp.SinAffinity,
                 MaxDamage: stance.MaxDamage ?? weaponComp.MaxDamage,
-                ClashDamageType: stance.ClashDamageType ?? weaponComp.ClashDamageType,
+                ClashDamageType: damageType,
                 StanceName: stance.Name,
                 ActiveStanceIndex: index,
-                StanceCount: stancesComp.Stances.Count);
+                StanceCount: stancesComp.Stances.Count,
+                Assist: stance.Assist ?? weaponComp.Assist);
         }
 
         return new EffectiveClashStats(
@@ -127,7 +160,8 @@ public sealed class SharedClashStanceSystem : EntitySystem
             ClashDamageType: weaponComp.ClashDamageType,
             StanceName: null,
             ActiveStanceIndex: 0,
-            StanceCount: 0);
+            StanceCount: 0,
+            Assist: weaponComp.Assist);
     }
 
     private void OnExamined(Entity<ClashWeaponComponent> ent, ref ExaminedEvent args)
@@ -148,5 +182,16 @@ public sealed class SharedClashStanceSystem : EntitySystem
             ("base", stats.BasePower),
             ("coin", stats.CoinPower),
             ("coins", stats.CoinCount)));
+
+        if (stats.Assist.HasAnyStat)
+        {
+            var summary = FormatAssistSummary(stats.Assist);
+            if (!string.IsNullOrEmpty(summary))
+            {
+                args.PushMarkup(Loc.GetString(
+                    "city-clash-examine-assist",
+                    ("stats", summary)));
+            }
+        }
     }
 }

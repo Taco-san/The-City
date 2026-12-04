@@ -29,6 +29,8 @@
     windupDuration: 10 # TESTING: long wind-up so one person can swing from both bodies. Spec default is 0.45.
     sinAffinity: Wrath
     clashDamageType: Slash
+    assist:
+      basePower: 1
 
 # Multi-coin test weapon: low base power, many coins. Swingy - range 2 to 14 vs the test blade's 4 to 10.
 - type: entity
@@ -47,6 +49,8 @@
     windupDuration: 10 # TESTING: long wind-up so one person can swing from both bodies. Spec default is 0.45.
     sinAffinity: Envy
     clashDamageType: Slash
+    assist:
+      coinCount: 1
 
 # Small dagger test weapon with Stabbing (fewer coins, higher coin power, lower max clash power)
 # and Swinging (more coins, lower coin power, higher max clash power) stances.
@@ -82,6 +86,8 @@
     windupDuration: 10 # TESTING: long wind-up so one person can swing from both bodies. Spec default is 0.45.
     sinAffinity: Pride
     clashDamageType: Piercing
+    assist:
+      basePower: 1
   - type: ClashStances
     stances:
     - name: city-stance-stabbing
@@ -91,6 +97,8 @@
         types:
           Piercing: 10
       clashDamageType: Piercing
+      assist:
+        basePower: 1
     - name: city-stance-swinging
       coinPower: 3
       coinCount: 4
@@ -98,3 +106,5 @@
         types:
           Slash: 12
       clashDamageType: Slash
+      assist:
+        coinPower: 1

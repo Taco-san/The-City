@@ -22,3 +22,16 @@ city-clash-hud-coin = Coin +{$value}
 city-clash-hud-max-coins = Coins {$value}
 city-clash-examine-stance = Stance: [color=#f2c14e]{$stance}[/color]
 city-clash-examine-stats = Clash Power: Base [color=white]{$base}[/color] | Coin [color=#f2c14e]+{$coin}[/color] | Coins [color=white]{$coins}[/color]
+city-clash-full = Clash Full!
+city-clash-assist-join = Assist!
+city-clash-assist-flank = Flank Assist!
+city-clash-outnumbered-win = Outnumbered reversal! (+15 SP, Grit +{$grit})
+city-clash-overlay-grit = GRIT +{$value}
+city-clash-overlay-penalty = -{$value} PWR
+city-clash-overlay-assist = ASSIST
+city-clash-overlay-assist-stats = ASSIST ({$stats})
+city-clash-assist-stat-base = +{$value} Base
+city-clash-assist-stat-coin = +{$value} Coin
+city-clash-assist-stat-coins = +{$value} Coins
+city-clash-assist-stat-penalty = -{$value} Enemy Pwr
+city-clash-examine-assist = Assist: [color=#f2c14e]{$stats}[/color]

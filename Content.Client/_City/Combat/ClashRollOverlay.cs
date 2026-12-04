@@ -91,6 +91,53 @@ public sealed partial class ClashRollOverlay : Overlay
             DrawPower(handle, anchor, roll, round, decided, curTime);
             DrawCoins(handle, anchor + new Vector2(0, 16), roll, round, decided, curTime);
         }
+
+        var assistQuery = _entManager.EntityQueryEnumerator<ClashAssistComponent, TransformComponent>();
+        while (assistQuery.MoveNext(out _, out var assist, out var xform))
+        {
+            if (xform.MapID != args.MapId)
+                continue;
+
+            var screenPos = args.ViewportControl.WorldToScreen(_transform.GetWorldPosition(xform));
+            var anchor = screenPos - new Vector2(0, HeadOffset);
+            DrawAssistBadge(handle, anchor, assist);
+        }
+
+        var gritQuery = _entManager.EntityQueryEnumerator<ClashGritComponent, TransformComponent>();
+        while (gritQuery.MoveNext(out var uid, out var grit, out var xform))
+        {
+            if (xform.MapID != args.MapId ||
+                grit.BonusBasePower <= 0 ||
+                curTime >= grit.ExpiresAt ||
+                _entManager.HasComponent<ClashRollComponent>(uid))
+                continue;
+
+            var screenPos = args.ViewportControl.WorldToScreen(_transform.GetWorldPosition(xform));
+            var anchor = screenPos - new Vector2(0, HeadOffset);
+            var label = Loc.GetString("city-clash-overlay-grit", ("value", grit.BonusBasePower));
+            var dims = handle.GetDimensions(_smallFont, label, 1f);
+            handle.DrawString(_smallFont, anchor - new Vector2(dims.X / 2, dims.Y), label, 1f, WinColor);
+        }
+    }
+
+    private void DrawAssistBadge(DrawingHandleScreen handle, Vector2 anchor, ClashAssistComponent assist)
+    {
+        var summary = SharedClashStanceSystem.FormatAssistSummary(
+            assist.BasePower,
+            assist.CoinPower,
+            assist.CoinCount,
+            assist.EnemyPowerPenalty);
+
+        var label = !string.IsNullOrEmpty(summary)
+            ? Loc.GetString("city-clash-overlay-assist-stats", ("stats", summary))
+            : Loc.GetString("city-clash-overlay-assist");
+
+        var color = assist.IsFlanking && assist.EnemyPowerPenalty > 0
+            ? WinColor
+            : HeadsColor;
+
+        var dims = handle.GetDimensions(_smallFont, label, 1f);
+        handle.DrawString(_smallFont, anchor - new Vector2(dims.X / 2, dims.Y), label, 1f, color);
     }
 
     private void DrawPower(DrawingHandleScreen handle, Vector2 anchor, ClashRollComponent roll, int round, bool decided, TimeSpan curTime)
@@ -133,7 +180,8 @@ public sealed partial class ClashRollOverlay : Overlay
         handle.DrawString(_powerFont, anchor - new Vector2(dims.X / 2, dims.Y), label, scale, color);
 
         // Per-coin power hint, e.g. "+3".
-        handle.DrawString(_smallFont, anchor + new Vector2(dims.X / 2 + 4, -dims.Y + 2), $"+{roll.CoinPower}", 1f, HeadsColor.WithAlpha(0.8f));
+        var coinPower = data.RoundCoinPower > 0 ? data.RoundCoinPower : roll.CoinPower;
+        handle.DrawString(_smallFont, anchor + new Vector2(dims.X / 2 + 4, -dims.Y + 2), $"+{coinPower}", 1f, HeadsColor.WithAlpha(0.8f));
 
         // Round counter, or the final verdict once the last round is decided.
         var isLast = round == roll.Rounds.Count - 1;
@@ -154,6 +202,23 @@ public sealed partial class ClashRollOverlay : Overlay
 
         var captionDims = handle.GetDimensions(_smallFont, caption, 1f);
         handle.DrawString(_smallFont, anchor - new Vector2(captionDims.X / 2, dims.Y + captionDims.Y), caption, 1f, LabelColor);
+
+        var modY = dims.Y + captionDims.Y;
+        if (roll.OutnumberedGritBonus > 0)
+        {
+            var gritText = Loc.GetString("city-clash-overlay-grit", ("value", roll.OutnumberedGritBonus));
+            var gritDims = handle.GetDimensions(_smallFont, gritText, 1f);
+            modY += gritDims.Y;
+            handle.DrawString(_smallFont, anchor - new Vector2(gritDims.X / 2, modY), gritText, 1f, WinColor);
+        }
+
+        if (roll.EnemyPowerPenalty > 0)
+        {
+            var penaltyText = Loc.GetString("city-clash-overlay-penalty", ("value", roll.EnemyPowerPenalty));
+            var penaltyDims = handle.GetDimensions(_smallFont, penaltyText, 1f);
+            modY += penaltyDims.Y;
+            handle.DrawString(_smallFont, anchor - new Vector2(penaltyDims.X / 2, modY), penaltyText, 1f, LoseColor);
+        }
     }
 
     private void DrawCoins(DrawingHandleScreen handle, Vector2 center, ClashRollComponent roll, int round, bool decided, TimeSpan curTime)

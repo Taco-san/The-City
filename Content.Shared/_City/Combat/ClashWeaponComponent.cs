@@ -58,4 +58,11 @@ public sealed partial class ClashWeaponComponent : Component
     /// </summary>
     [DataField, AutoNetworkedField]
     public ProtoId<DamageTypePrototype> ClashDamageType = "Slash";
+
+    /// <summary>
+    /// Default assist bonuses added to an ally's clash when assisting with this weapon
+    /// (overridden per-stance by <see cref="ClashStance.Assist"/> when specified).
+    /// </summary>
+    [DataField]
+    public ClashAssistStats Assist = new();
 }

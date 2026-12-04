@@ -38,7 +38,7 @@ public sealed partial class SanitySystem : SharedSanitySystem
             if (comp.Sanity == 0)
                 continue;
 
-            if (HasComp<ClashRollComponent>(uid) || HasComp<ActiveSwingComponent>(uid))
+            if (HasComp<ClashRollComponent>(uid) || HasComp<ClashAssistComponent>(uid) || HasComp<ActiveSwingComponent>(uid))
                 continue;
 
             if (curTime < comp.LastCombatTime + comp.OutOfCombatResetDelay)
