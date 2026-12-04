@@ -1,0 +1,64 @@
+# Zwei Association signature weapons.
+# Placeholder sprites use vanilla claymore.rsi; swap Sprite/Item/Clothing paths when custom .rsi art is ready.
+
+- type: entity
+  name: Zwei greatsword
+  parent: BaseSword
+  id: CityWeaponZweiGreatsword
+  description: A heavy broad-bladed greatsword issued to Zwei Association Fixers, balanced for steadfast defense and sweeping counterattacks.
+  components:
+  - type: Sprite
+    sprite: Objects/Weapons/Melee/claymore.rsi
+  - type: MeleeWeapon
+    attackRate: 0.85
+    damage:
+      types:
+        Slash: 18
+    soundHit:
+      path: /Audio/Weapons/bladeslice.ogg
+  - type: Item
+    storedSprite:
+      state: storage
+      sprite: Objects/Weapons/Melee/claymore_storage_64x.rsi
+    shape:
+    - 0,0,1,3
+  - type: Clothing
+    sprite: Objects/Weapons/Melee/claymore.rsi
+    slots:
+    - Back
+  - type: DisarmMalus
+  - type: ClashWeapon
+    basePower: 5
+    coinPower: 3
+    coinCount: 2
+    maxDamage:
+      types:
+        Slash: 14
+    windupDuration: 0.5
+    sinAffinity: Sloth
+    clashDamageType: Slash
+    assist:
+      basePower: 2
+      enemyPowerPenalty: 1
+  - type: ClashStances
+    stances:
+    - name: city-stance-zwei-guard
+      coinPower: 3
+      coinCount: 2
+      maxDamage:
+        types:
+          Slash: 12
+      clashDamageType: Slash
+      assist:
+        basePower: 2
+        enemyPowerPenalty: 1
+    - name: city-stance-zwei-sweep
+      coinPower: 3
+      coinCount: 3
+      maxDamage:
+        types:
+          Slash: 16
+      clashDamageType: Slash
+      windupDuration: 0.55
+      assist:
+        coinPower: 1

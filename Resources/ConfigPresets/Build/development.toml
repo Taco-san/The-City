@@ -1,4 +1,4 @@
-﻿[game]
+[game]
 # Straight in-game baby
 lobbyenabled = false
 # Dev map for faster loading & convenience
@@ -6,7 +6,10 @@ map = "Dev"
 role_timers = false
 admin_job_tracking = true
 role_loadout_timers = false
-new_character_jobs = "Passenger, Captain"
+# City-Start
+# new_character_jobs = "Passenger, Captain"
+new_character_jobs = "CityZweiFixer"
+# City-End
 
 [events]
 enabled = false

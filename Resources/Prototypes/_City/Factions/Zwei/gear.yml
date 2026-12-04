@@ -1,0 +1,100 @@
+# Zwei Association gear, ID/PDA, headset, clothing, and admin-spawnable mob.
+# Placeholder sprites inherit vanilla items; swap Sprite/Clothing paths when custom .rsi art is ready.
+
+- type: entity
+  parent: IDCardStandard
+  id: CityZweiIDCard
+  name: Zwei Fixer ID card
+  components:
+  - type: Sprite
+    layers:
+    - state: default
+    - state: stripe_top
+      color: "#3A6EA5"
+    - state: stripe_bottom
+      color: "#1E3D5C"
+    - sprite: Interface/Misc/job_icons.rsi
+      offset: -0.09375, 0.0625
+      state: SecurityOfficer
+  - type: Item
+    heldPrefix: blue
+  - type: PresetIdCard
+    job: CityZweiFixer
+  - type: CityFactionBadge
+    faction: CityFactionZwei
+    rank: city-zwei-rank-fixer
+    priority: 10
+
+- type: entity
+  parent: BasePDA
+  id: CityZweiFixerPDA
+  name: Zwei Fixer PDA
+  description: A reinforced blue-trimmed PDA issued to Zwei Association Fixers.
+  components:
+  - type: Pda
+    id: CityZweiIDCard
+  - type: PdaBorderColor
+    borderColor: "#2B5B84"
+
+- type: entity
+  parent: EncryptionKey
+  id: CityEncryptionKeyZwei
+  name: Zwei encryption key
+  description: An encryption key tuned to the Zwei Association radio channel.
+  components:
+  - type: EncryptionKey
+    channels:
+    - CityZwei
+    defaultChannel: CityZwei
+  - type: Sprite
+    layers:
+    - state: crypt_blue
+    - state: sec_label
+
+- type: entity
+  parent: ClothingHeadset
+  id: CityClothingHeadsetZwei
+  name: Zwei headset
+  description: A field headset used by Zwei Association Fixers.
+  components:
+  - type: ContainerFill
+    containers:
+      key_slots:
+      - CityEncryptionKeyZwei
+      - EncryptionKeyCommon
+  - type: Sprite
+    sprite: Clothing/Ears/Headsets/security.rsi
+  - type: Clothing
+    sprite: Clothing/Ears/Headsets/security.rsi
+
+# Swap Sprite and Clothing sprite paths here when custom Zwei uniform .rsi art is added.
+- type: entity
+  parent: ClothingUniformJumpsuitLawyerBlue
+  id: CityClothingUniformZweiFixer
+  name: Zwei Fixer uniform
+  description: A crisp blue formal uniform worn by Zwei Association Fixers beneath their overcoat.
+
+# Swap Sprite and Clothing sprite paths here when custom Zwei coat .rsi art is added.
+- type: entity
+  parent: ClothingOuterCoatDetectiveLoadoutGrey
+  id: CityClothingOuterZweiCoat
+  name: Zwei Fixer coat
+  description: A heavy armored overcoat worn by Zwei Association Fixers on patrol and guard duty.
+  components:
+  - type: CityFactionBadge
+    faction: CityFactionZwei
+    priority: 0
+
+# Admin-spawnable / test NPC mob belonging to Zwei Association.
+- type: entity
+  parent: MobHuman
+  id: CityMobZweiFixer
+  name: Zwei Fixer
+  suffix: City, Zwei
+  components:
+  - type: Loadout
+    prototypes:
+    - CityZweiFixerGear
+  - type: CityFactionMember
+    faction: CityFactionZwei
+    rank: city-zwei-rank-fixer

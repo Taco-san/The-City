@@ -1,0 +1,70 @@
+# Generic Backstreets test mobs (Rat and Grade 9 Fixer).
+# Uses vanilla placeholder clothing until custom _City sprites are added.
+
+- type: startingGear
+  id: CityRatGear
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitColorGrey
+    outerClothing: ClothingOuterHoodieBlack
+    shoes: ClothingShoesColorBlack
+    gloves: ClothingHandsGlovesFingerless
+  inhand:
+  - CityWeaponRatShiv
+
+- type: startingGear
+  id: CityGrade9FixerGear
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitLawyerBlack
+    outerClothing: ClothingOuterCoatDetective
+    shoes: ClothingShoesLeather
+    gloves: ClothingHandsGlovesLeather
+  inhand:
+  - CityWeaponGrade9FixerBlade
+
+- type: entity
+  parent: MobHuman
+  id: CityMobRat
+  name: Rat
+  suffix: City, Generic
+  description: A desperate Backstreets scavenger scraping by on scraps and ambushes.
+  components:
+  - type: RandomHumanoidAppearance
+    randomizeName: false
+  - type: NpcFactionMember
+    factions:
+    - CityGenericMobs
+  - type: CityFactionMember
+    faction: CityFactionGenericMobs
+    rank: city-generic-mobs-rank-rat
+  - type: Loadout
+    prototypes:
+    - CityRatGear
+  - type: InputMover
+  - type: MobMover
+  - type: HTN
+    rootTask:
+      task: CityClashHostileCompound
+
+- type: entity
+  parent: MobHuman
+  id: CityMobGrade9Fixer
+  name: Grade 9 Fixer
+  suffix: City, Generic
+  description: A bottom-rung Fixer taking whatever cheap contracts the Backstreets throw their way.
+  components:
+  - type: RandomHumanoidAppearance
+    randomizeName: false
+  - type: NpcFactionMember
+    factions:
+    - CityGenericMobs
+  - type: CityFactionMember
+    faction: CityFactionGenericMobs
+    rank: city-generic-mobs-rank-grade9-fixer
+  - type: Loadout
+    prototypes:
+    - CityGrade9FixerGear
+  - type: InputMover
+  - type: MobMover
+  - type: HTN
+    rootTask:
+      task: CityClashHostileCompound

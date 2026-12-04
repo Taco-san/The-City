@@ -39,12 +39,12 @@ public abstract partial class SharedClashSystem : EntitySystem
     /// <summary>
     /// How long a single coin takes to roll on the first round (round 0).
     /// </summary>
-    public static readonly TimeSpan InitialCoinRollDuration = TimeSpan.FromSeconds(1.85); // TESTING: slowed for solo multi-body testing. Default is 0.55.
+    public static readonly TimeSpan InitialCoinRollDuration = TimeSpan.FromSeconds(0.55);
 
     /// <summary>
     /// Minimum duration to roll a single coin once a clash reaches peak speed.
     /// </summary>
-    public static readonly TimeSpan MinCoinRollDuration = TimeSpan.FromSeconds(0.75); // TESTING: slowed for solo multi-body testing. Default is 0.12.
+    public static readonly TimeSpan MinCoinRollDuration = TimeSpan.FromSeconds(0.12);
 
     /// <summary>
     /// Per-round multiplier applied to coin roll duration so longer clashes accelerate progressively.
@@ -55,7 +55,7 @@ public abstract partial class SharedClashSystem : EntitySystem
     /// Fixed time a round's result is shown (and the loser's coin breaks) after the last coin lands.
     /// Always constant regardless of how fast coins roll.
     /// </summary>
-    public static readonly TimeSpan RoundResultHold = TimeSpan.FromSeconds(2.25); // TESTING: slowed for solo multi-body testing. Default is 0.75.
+    public static readonly TimeSpan RoundResultHold = TimeSpan.FromSeconds(0.75);
 
     /// <summary>
     /// How long a single leftover coin takes to roll during the post-clash damage phase.

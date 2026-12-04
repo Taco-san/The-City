@@ -1,0 +1,73 @@
+# Zwei Association faction definition.
+# Copy this file to Resources/Prototypes/_City/Factions/<YourFaction>/faction.yml when creating a new faction.
+
+- type: cityFaction
+  id: CityFactionZwei
+  name: city-faction-zwei-name
+  description: city-faction-zwei-description
+  color: "#3A6EA5"
+  department: CityZwei
+  npcFaction: CityZwei
+  radioChannel: CityZwei
+  statusIcon: CityFactionIconZwei
+  publicIcon: true
+
+- type: department
+  id: CityZwei
+  name: city-department-zwei
+  description: city-department-zwei-description
+  color: "#3A6EA5"
+  weight: 50
+  roles:
+  - CityZweiFixer
+
+- type: npcFaction
+  id: CityZwei
+  hostile:
+  - CityGenericMobs
+  - SimpleHostile
+  - AllHostile
+  - Xeno
+  - Zombie
+  - Dragon
+
+- type: accessLevel
+  id: CityZwei
+  name: city-access-zwei
+
+- type: accessGroup
+  id: CityZwei
+  tags:
+  - CityZwei
+
+# Note: keycode 'z' is already used by vanilla Mothership, so Zwei uses 'w'.
+# _City factions reserve the 210.x frequency band.
+- type: radioChannel
+  id: CityZwei
+  name: city-radio-zwei
+  keycode: 'w'
+  frequency: 210.1
+  color: "#5B9BD5"
+  longRange: true
+
+# Placeholder icon: swap sprite/state to a custom .rsi under /Textures/_City/ when ready.
+- type: statusIcon
+  id: CityFactionIconZwei
+  priority: 5
+  locationPreference: Left
+  isShaded: true
+  icon:
+    sprite: /Textures/Interface/Misc/job_icons.rsi
+    state: SecurityOfficer
+
+# Placeholder icon: swap sprite/state to a custom .rsi under /Textures/_City/ when ready.
+- type: jobIcon
+  parent: JobIcon
+  id: CityJobIconZweiFixer
+  icon:
+    sprite: /Textures/Interface/Misc/job_icons.rsi
+    state: SecurityOfficer
+  jobName: city-job-name-zwei-fixer
+
+- type: playTimeTracker
+  id: CityJobZweiFixer

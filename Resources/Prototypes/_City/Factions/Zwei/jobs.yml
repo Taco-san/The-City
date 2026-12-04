@@ -1,0 +1,42 @@
+# Zwei Association playable jobs, starting gear, and job spawn points.
+
+- type: job
+  id: CityZweiFixer
+  name: city-job-name-zwei-fixer
+  description: city-job-description-zwei-fixer
+  playTimeTracker: CityJobZweiFixer
+  startingGear: CityZweiFixerGear
+  icon: "CityJobIconZweiFixer"
+  supervisors: city-job-supervisors-zwei
+  access:
+  - CityZwei
+  - Maintenance
+  special:
+  - !type:CityFactionSpecial
+    faction: CityFactionZwei
+    rank: city-zwei-rank-fixer
+
+- type: startingGear
+  id: CityZweiFixerGear
+  equipment:
+    jumpsuit: CityClothingUniformZweiFixer
+    outerClothing: CityClothingOuterZweiCoat
+    shoes: ClothingShoesBootsJack
+    gloves: ClothingHandsGlovesCombat
+    back: ClothingBackpack
+    ears: CityClothingHeadsetZwei
+    id: CityZweiFixerPDA
+  inhand:
+  - CityWeaponZweiGreatsword
+
+- type: entity
+  id: CitySpawnPointZweiFixer
+  parent: SpawnPointJobBase
+  name: zwei fixer
+  components:
+  - type: SpawnPoint
+    job_id: CityZweiFixer
+  - type: Sprite
+    layers:
+    - state: green
+    - state: security_officer

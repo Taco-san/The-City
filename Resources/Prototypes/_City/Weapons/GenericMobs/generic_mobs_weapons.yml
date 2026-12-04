@@ -1,0 +1,69 @@
+# Generic Backstreets mob weapons using placeholder vanilla sprites.
+
+- type: entity
+  name: rusty shiv
+  parent: BaseKnife
+  id: CityWeaponRatShiv
+  description: A jagged, rust-stained shiv favored by desperate Backstreets Rats.
+  components:
+  - type: Sprite
+    sprite: Objects/Weapons/Melee/shiv.rsi
+    state: icon
+  - type: MeleeWeapon
+    attackRate: 0.9
+    wideAnimationRotation: -135
+    damage:
+      types:
+        Piercing: 7
+    soundHit:
+      path: /Audio/Weapons/bladeslice.ogg
+  - type: Item
+    size: Small
+    sprite: Objects/Weapons/Melee/shiv.rsi
+  - type: ClashWeapon
+    basePower: 2
+    coinPower: 2
+    coinCount: 2
+    maxDamage:
+      types:
+        Piercing: 6
+    windupDuration: 0.55
+    sinAffinity: Envy
+    clashDamageType: Piercing
+    assist:
+      basePower: 1
+
+- type: entity
+  name: workshop machete
+  parent: BaseSword
+  id: CityWeaponGrade9FixerBlade
+  description: A cheap but sturdy workshop blade carried by Grade 9 Fixers scraping by on low-tier contracts.
+  components:
+  - type: Sprite
+    sprite: Objects/Weapons/Melee/machete.rsi
+  - type: MeleeWeapon
+    attackRate: 0.9
+    damage:
+      types:
+        Slash: 12
+    soundHit:
+      path: /Audio/Weapons/bladeslice.ogg
+  - type: Item
+    storedSprite:
+      state: storage
+      sprite: Objects/Weapons/Melee/machete.rsi
+    shape:
+    - 0,0,0,2
+  - type: ClashWeapon
+    basePower: 4
+    coinPower: 3
+    coinCount: 2
+    maxDamage:
+      types:
+        Slash: 10
+    windupDuration: 0.5
+    sinAffinity: Wrath
+    clashDamageType: Slash
+    assist:
+      basePower: 1
+      coinPower: 1

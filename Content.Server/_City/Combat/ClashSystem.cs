@@ -1,5 +1,6 @@
 using System.Globalization;
 using Content.Server._City.Sanity;
+using Content.Server.NPC.Components;
 using Content.Shared._City.Combat;
 using Content.Shared.Camera;
 using Content.Shared.Damage;
@@ -50,7 +51,7 @@ public sealed partial class ClashSystem : SharedClashSystem
     /// <summary>
     /// Pause between the blades meeting and the first round's coins being flipped.
     /// </summary>
-    public static readonly TimeSpan ClashPreDelay = TimeSpan.FromSeconds(6.0); // TESTING: long pre-delay for solo multi-body testing. Default is 0.3.
+    public static readonly TimeSpan ClashPreDelay = TimeSpan.FromSeconds(0.3);
 
     /// <summary>
     /// Consecutive tied rounds before the whole clash is called a tie.
@@ -81,6 +82,13 @@ public sealed partial class ClashSystem : SharedClashSystem
         // Already winding up or locked in a clash: ignore extra swings until it resolves.
         if (HasComp<ActiveSwingComponent>(user) || HasComp<ClashRollComponent>(user) || HasComp<ClashAssistComponent>(user))
             return;
+
+        if (TryComp<NPCMeleeCombatComponent>(user, out var npcMelee) &&
+            npcMelee.Target.IsValid() &&
+            !TerminatingOrDeleted(npcMelee.Target))
+        {
+            FaceTarget(user, npcMelee.Target);
+        }
 
         var direction = _transform.GetWorldRotation(user);
 

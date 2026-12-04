@@ -1,0 +1,24 @@
+# Generic Backstreets NPC faction (non-playable hostile mobs for combat testing).
+
+- type: cityFaction
+  id: CityFactionGenericMobs
+  name: city-faction-generic-mobs-name
+  description: city-faction-generic-mobs-description
+  color: "#8C6D46"
+  npcFaction: CityGenericMobs
+  publicIcon: false
+
+- type: npcFaction
+  id: CityGenericMobs
+  hostile:
+  - CityZwei
+  - NanoTrasen
+  - Passive
+  - SimpleNeutral
+  - Syndicate
+  - PetsNT
+  - SimpleHostile
+  - AllHostile
+  - Xeno
+  - Zombie
+  - Dragon

@@ -26,7 +26,7 @@
     maxDamage:
       types:
         Slash: 12
-    windupDuration: 10 # TESTING: long wind-up so one person can swing from both bodies. Spec default is 0.45.
+    windupDuration: 0.45
     sinAffinity: Wrath
     clashDamageType: Slash
     assist:
@@ -46,7 +46,7 @@
     maxDamage:
       types:
         Slash: 12
-    windupDuration: 10 # TESTING: long wind-up so one person can swing from both bodies. Spec default is 0.45.
+    windupDuration: 0.45
     sinAffinity: Envy
     clashDamageType: Slash
     assist:
@@ -83,7 +83,7 @@
     maxDamage:
       types:
         Piercing: 10
-    windupDuration: 10 # TESTING: long wind-up so one person can swing from both bodies. Spec default is 0.45.
+    windupDuration: 0.45
     sinAffinity: Pride
     clashDamageType: Piercing
     assist:

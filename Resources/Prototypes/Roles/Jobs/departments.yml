@@ -3,6 +3,9 @@
   name: department-Cargo
   description: department-Cargo-description
   color: "#A46106"
+  # City-Start
+  editorHidden: true
+  # City-End
   roles:
   - CargoTechnician
   - Quartermaster
@@ -25,6 +28,9 @@
   color: "#7F7F7F"
   weight: -10 # Lowest weight of all "regular" crew departments
   ignoreForDepartmentFallback: true
+  # City-Start
+  editorHidden: true
+  # City-End
   roles:
   - Passenger
   - Visitor
@@ -36,6 +42,9 @@
   color: "#334E6D"
   weight: 100 # Highest weight of all "regular" crew departments
   primary: false
+  # City-Start
+  editorHidden: true
+  # City-End
   roles:
   - Captain
   - ChiefEngineer
@@ -50,6 +59,9 @@
   name: department-Engineering
   description: department-Engineering-description
   color: "#EFB341"
+  # City-Start
+  editorHidden: true
+  # City-End
   roles:
   - AtmosphericTechnician
   - ChiefEngineer
@@ -61,6 +73,9 @@
   name: department-Medical
   description: department-Medical-description
   color: "#52B4E9"
+  # City-Start
+  editorHidden: true
+  # City-End
   roles:
   - Chemist
   - ChiefMedicalOfficer
@@ -74,6 +89,9 @@
   name: department-Science
   description: department-Science-description
   color: "#D381C9"
+  # City-Start
+  editorHidden: true
+  # City-End
   roles:
   - ResearchDirector
   - Scientist
@@ -85,6 +103,9 @@
   description: department-Security-description
   color: "#DE3A3A"
   weight: 20 # Raised priority compared to most other crew departments
+  # City-Start
+  editorHidden: true
+  # City-End
   roles:
   - HeadOfSecurity
   - SecurityCadet
@@ -97,6 +118,9 @@
   name: department-Service
   description: department-Service-description
   color: "#9FED58"
+  # City-Start
+  editorHidden: true
+  # City-End
   roles:
   - Bartender
   - Botanist
@@ -119,6 +143,9 @@
   description: department-Silicon-description
   color: "#D381C9"
   weight: -20 # Displays after all regular crew departments, including Civilian, both because they're mechanically distinct and because they're subordinate to all crew by default
+  # City-Start
+  editorHidden: true
+  # City-End
   roles:
   - Borg
   - StationAi
@@ -152,3 +179,6 @@
   - Psychologist
   - TramDriver
   primary: false
+  # City-Start
+  editorHidden: true
+  # City-End

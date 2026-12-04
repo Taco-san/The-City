@@ -26,7 +26,10 @@
           mapNameTemplate: "Dev"
         - type: StationJobs
           availableJobs:
-            Captain: [ -1, -1 ]
+            # City-Start
+            # Captain: [ -1, -1 ]
+            CityZweiFixer: [ -1, -1 ]
+            # City-End
 
 - type: gameMap
   id: TestTeg
