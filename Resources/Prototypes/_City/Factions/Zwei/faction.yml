@@ -24,7 +24,8 @@
 - type: npcFaction
   id: CityZwei
   hostile:
-  - CityGenericMobs
+  - CityRat
+  - CityGrade9Fixer
   - SimpleHostile
   - AllHostile
   - Xeno

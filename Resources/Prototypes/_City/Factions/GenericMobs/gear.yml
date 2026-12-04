@@ -1,0 +1,61 @@
+# Generic Backstreets faction gear, ID/PDA, and clothing with CityFactionBadge components.
+# Placeholder sprites inherit vanilla items; swap Sprite/Clothing paths when custom .rsi art is ready.
+
+- type: entity
+  parent: ClothingOuterHoodieBlack
+  id: CityClothingOuterRatHoodie
+  name: tattered Backstreets hoodie
+  description: A frayed dark hoodie worn by Backstreets Rats scraping by in the alleys.
+  components:
+  - type: CityFactionBadge
+    faction: CityFactionRat
+    rank: city-generic-mobs-rank-rat
+    priority: 0
+
+- type: entity
+  parent: IDCardStandard
+  id: CityGrade9FixerIDCard
+  name: Grade 9 Fixer license
+  description: A worn Hana Association Fixer license denoting Grade 9 clearance.
+  components:
+  - type: Sprite
+    layers:
+    - state: default
+    - state: stripe_top
+      color: "#7A8B99"
+    - state: stripe_bottom
+      color: "#434E59"
+    - sprite: Interface/Misc/job_icons.rsi
+      offset: -0.09375, 0.0625
+      state: Detective
+  - type: Item
+    heldPrefix: default
+  - type: IdCard
+    jobTitle: city-generic-mobs-rank-grade9-fixer
+    jobIcon: CityJobIconGrade9Fixer
+  - type: CityFactionBadge
+    faction: CityFactionGrade9Fixer
+    rank: city-generic-mobs-rank-grade9-fixer
+    priority: 10
+
+- type: entity
+  parent: BasePDA
+  id: CityGrade9FixerPDA
+  name: Grade 9 Fixer PDA
+  description: A scratched low-end PDA issued to Grade 9 Fixers.
+  components:
+  - type: Pda
+    id: CityGrade9FixerIDCard
+  - type: PdaBorderColor
+    borderColor: "#5C6B78"
+
+- type: entity
+  parent: ClothingOuterCoatDetective
+  id: CityClothingOuterGrade9FixerCoat
+  name: Grade 9 Fixer coat
+  description: A weathered overcoat worn by Grade 9 Fixers on low-paying Backstreets contracts.
+  components:
+  - type: CityFactionBadge
+    faction: CityFactionGrade9Fixer
+    rank: city-generic-mobs-rank-grade9-fixer
+    priority: 0

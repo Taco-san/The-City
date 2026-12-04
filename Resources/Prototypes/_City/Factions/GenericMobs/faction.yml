@@ -1,16 +1,19 @@
-# Generic Backstreets NPC faction (non-playable hostile mobs for combat testing).
+# Generic Backstreets NPC factions (non-playable hostile mobs for combat testing).
+# CityRat and CityGrade9Fixer are separate factions and mutually hostile to each other.
 
 - type: cityFaction
-  id: CityFactionGenericMobs
-  name: city-faction-generic-mobs-name
-  description: city-faction-generic-mobs-description
+  id: CityFactionRat
+  name: city-faction-rat-name
+  description: city-faction-rat-description
   color: "#8C6D46"
-  npcFaction: CityGenericMobs
-  publicIcon: false
+  npcFaction: CityRat
+  statusIcon: CityFactionIconRat
+  publicIcon: true
 
 - type: npcFaction
-  id: CityGenericMobs
+  id: CityRat
   hostile:
+  - CityGrade9Fixer
   - CityZwei
   - NanoTrasen
   - Passive
@@ -22,3 +25,54 @@
   - Xeno
   - Zombie
   - Dragon
+
+- type: statusIcon
+  id: CityFactionIconRat
+  priority: 5
+  locationPreference: Left
+  isShaded: true
+  icon:
+    sprite: /Textures/Interface/Misc/job_icons.rsi
+    state: Prisoner
+
+- type: cityFaction
+  id: CityFactionGrade9Fixer
+  name: city-faction-grade9-fixer-name
+  description: city-faction-grade9-fixer-description
+  color: "#7A8B99"
+  npcFaction: CityGrade9Fixer
+  statusIcon: CityFactionIconGrade9Fixer
+  publicIcon: true
+
+- type: npcFaction
+  id: CityGrade9Fixer
+  hostile:
+  - CityRat
+  - CityZwei
+  - NanoTrasen
+  - Passive
+  - SimpleNeutral
+  - Syndicate
+  - PetsNT
+  - SimpleHostile
+  - AllHostile
+  - Xeno
+  - Zombie
+  - Dragon
+
+- type: statusIcon
+  id: CityFactionIconGrade9Fixer
+  priority: 5
+  locationPreference: Left
+  isShaded: true
+  icon:
+    sprite: /Textures/Interface/Misc/job_icons.rsi
+    state: Detective
+
+- type: jobIcon
+  parent: JobIcon
+  id: CityJobIconGrade9Fixer
+  icon:
+    sprite: /Textures/Interface/Misc/job_icons.rsi
+    state: Detective
+  jobName: city-generic-mobs-rank-grade9-fixer

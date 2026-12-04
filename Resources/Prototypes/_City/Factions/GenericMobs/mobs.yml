@@ -5,7 +5,7 @@
   id: CityRatGear
   equipment:
     jumpsuit: ClothingUniformJumpsuitColorGrey
-    outerClothing: ClothingOuterHoodieBlack
+    outerClothing: CityClothingOuterRatHoodie
     shoes: ClothingShoesColorBlack
     gloves: ClothingHandsGlovesFingerless
   inhand:
@@ -15,9 +15,10 @@
   id: CityGrade9FixerGear
   equipment:
     jumpsuit: ClothingUniformJumpsuitLawyerBlack
-    outerClothing: ClothingOuterCoatDetective
+    outerClothing: CityClothingOuterGrade9FixerCoat
     shoes: ClothingShoesLeather
     gloves: ClothingHandsGlovesLeather
+    id: CityGrade9FixerPDA
   inhand:
   - CityWeaponGrade9FixerBlade
 
@@ -32,9 +33,9 @@
     randomizeName: false
   - type: NpcFactionMember
     factions:
-    - CityGenericMobs
+    - CityRat
   - type: CityFactionMember
-    faction: CityFactionGenericMobs
+    faction: CityFactionRat
     rank: city-generic-mobs-rank-rat
   - type: Loadout
     prototypes:
@@ -56,9 +57,9 @@
     randomizeName: false
   - type: NpcFactionMember
     factions:
-    - CityGenericMobs
+    - CityGrade9Fixer
   - type: CityFactionMember
-    faction: CityFactionGenericMobs
+    faction: CityFactionGrade9Fixer
     rank: city-generic-mobs-rank-grade9-fixer
   - type: Loadout
     prototypes:
