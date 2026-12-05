@@ -279,10 +279,17 @@ public sealed partial class ClashSystem
         if (dist <= 0.15f)
             return;
 
-        if (dist > MaxAssistMoveDistance)
-            delta = delta / dist * MaxAssistMoveDistance;
+        var dir = delta / dist;
+        var clampedDist = GetUnobstructedDistance(
+            assister,
+            assisterCoords.Position,
+            dir,
+            MathF.Min(dist, MaxAssistMoveDistance),
+            assisterCoords.MapId);
+        if (clampedDist <= 0.05f)
+            return;
 
-        Throw(assister, delta, AssistMoveSpeed);
+        SlideToOffset(assister, dir * clampedDist, AssistMoveSpeed);
     }
 
     private static bool IsFlankingTarget(MapCoordinates assisterPos, MapCoordinates allyPos, MapCoordinates targetPos)
@@ -379,18 +386,6 @@ public sealed partial class ClashSystem
         }
 
         return primary;
-    }
-
-    private void PushAssisters(ClashRollComponent? roll, Vector2 away)
-    {
-        if (roll == null)
-            return;
-
-        foreach (var assister in roll.Assisters)
-        {
-            if (!TerminatingOrDeleted(assister))
-                Throw(assister, away * RoundPushDistance, RoundPushSpeed);
-        }
     }
 
     #endregion

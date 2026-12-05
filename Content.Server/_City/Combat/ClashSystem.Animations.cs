@@ -284,6 +284,14 @@ public sealed partial class ClashSystem
         _transform.SetWorldRotation(entity, diff.ToWorldAngle());
     }
 
+    private void FaceDirection(EntityUid entity, Vector2 dir)
+    {
+        if (TerminatingOrDeleted(entity) || dir.LengthSquared() < 0.0001f)
+            return;
+
+        _transform.SetWorldRotation(entity, dir.ToWorldAngle());
+    }
+
     private void FaceEachOther(EntityUid a, EntityUid b)
     {
         FaceTarget(a, b);

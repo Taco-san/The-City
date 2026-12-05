@@ -11,6 +11,7 @@ using Content.Shared.Popups;
 using Content.Shared.Throwing;
 using Content.Shared.Weapons.Melee;
 using Robust.Shared.Audio.Systems;
+using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
@@ -36,6 +37,7 @@ public sealed partial class ClashSystem : SharedClashSystem
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private MovementModStatusSystem _movementMod = default!;
     [Dependency] private ThrowingSystem _throwing = default!;
+    [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedCameraRecoilSystem _recoil = default!;
     [Dependency] private SanitySystem _sanity = default!;
@@ -191,7 +193,8 @@ public sealed partial class ClashSystem : SharedClashSystem
         EntityUid attacker,
         Entity<ClashWeaponComponent> attackerWeapon,
         EntityUid defender,
-        Entity<ClashWeaponComponent> defenderWeapon)
+        Entity<ClashWeaponComponent> defenderWeapon,
+        bool enforceSpacing = true)
     {
         if (TerminatingOrDeleted(attacker) || TerminatingOrDeleted(defender) ||
             HasComp<ClashRollComponent>(attacker) || HasComp<ClashRollComponent>(defender) ||
@@ -278,6 +281,8 @@ public sealed partial class ClashSystem : SharedClashSystem
 
         // Impact of the blades meeting.
         FaceEachOther(attacker, defender);
+        if (enforceSpacing)
+            EnsureClashSpacing(attacker, defender);
         PlayClashStartAnimation(attacker, defender);
         _popup.PopupCoordinates(Loc.GetString("limbus-clash-start"), _transform.ToCoordinates(GetMidpoint(attacker, defender)), PopupType.LargeCaution);
         return true;
@@ -318,12 +323,8 @@ public sealed partial class ClashSystem : SharedClashSystem
         if (lastRound)
             return;
 
-        // Loser gives ground; winner (and any assisters) follow at the same speed to stay grouped.
-        var away = AwayFrom(loser, winner);
-        Throw(loser, away * RoundPushDistance, RoundPushSpeed);
-        Throw(winner, away * RoundPushDistance, RoundPushSpeed);
-        PushAssisters(winnerRoll, away);
-        PushAssisters(loserRoll, away);
+        // Loser gives ground; winner advances only enough to keep the 1.5-tile clash spacing.
+        ApplyRoundPushWithSpacing(winner, winnerRoll, loser, loserRoll);
     }
 
     /// <summary>

@@ -22,6 +22,11 @@ public abstract partial class SharedClashSystem : EntitySystem
     public const float ClashRange = 1.75f;
 
     /// <summary>
+    /// Target separation between two primary clashing fighters, in tiles.
+    /// </summary>
+    public const float ClashTargetDistance = 1.5f;
+
+    /// <summary>
     /// Full width of the frontal clash/hit cone.
     /// </summary>
     public static readonly Angle ClashArc = Angle.FromDegrees(90);

@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Shared._City.Combat;
 using Content.Shared.Popups;
 using Robust.Shared.Map;
@@ -17,9 +18,16 @@ public sealed partial class ClashSystem
         ClashRollComponent targetRoll,
         TimeSpan curTime)
     {
-        var incomingMapId = _transform.GetMapId(incomingAssister);
-        if (!TryPickDisengagingAssister(targetRoll, incomingMapId, out var disengagedAssister, out var disengagedWeapon))
+        var incomingCoords = _transform.GetMapCoordinates(incomingAssister);
+        if (!TryPickDisengagingAssister(
+                targetRoll,
+                incomingCoords.MapId,
+                incomingCoords.Position,
+                out var disengagedAssister,
+                out var disengagedWeapon))
+        {
             return false;
+        }
 
         targetRoll.Assisters.Remove(disengagedAssister);
         RemComp<ClashAssistComponent>(disengagedAssister);
@@ -35,7 +43,16 @@ public sealed partial class ClashSystem
                 InitiatorSide: targetPrimary == initiator,
                 Joined: false));
 
-        BeginDirectClash(incomingAssister, incomingWeapon, disengagedAssister, disengagedWeapon);
+        if (BeginDirectClash(
+                incomingAssister,
+                incomingWeapon,
+                disengagedAssister,
+                disengagedWeapon,
+                enforceSpacing: false))
+        {
+            PositionInterceptClash(incomingAssister, disengagedAssister, initiator, responder);
+        }
+
         _popup.PopupEntity(Loc.GetString("city-clash-assist-intercept"), disengagedAssister, PopupType.MediumCaution);
         return true;
     }
@@ -43,32 +60,42 @@ public sealed partial class ClashSystem
     private bool TryPickDisengagingAssister(
         ClashRollComponent targetRoll,
         MapId incomingMapId,
+        Vector2 incomingPos,
         out EntityUid disengagedAssister,
         out Entity<ClashWeaponComponent> disengagedWeapon)
     {
+        disengagedAssister = default;
+        disengagedWeapon = default;
+        var bestDistSq = float.MaxValue;
+
         for (var i = 0; i < targetRoll.Assisters.Count; i++)
         {
             var candidate = targetRoll.Assisters[i];
             if (TerminatingOrDeleted(candidate) ||
                 _mobState.IsIncapacitated(candidate) ||
                 HasComp<ClashRollComponent>(candidate) ||
-                !TryComp<ClashAssistComponent>(candidate, out var assistComp) ||
-                _transform.GetMapId(candidate) != incomingMapId)
+                !TryComp<ClashAssistComponent>(candidate, out var assistComp))
             {
                 continue;
             }
 
+            var candidateCoords = _transform.GetMapCoordinates(candidate);
+            if (candidateCoords.MapId != incomingMapId)
+                continue;
+
+            var distSq = (candidateCoords.Position - incomingPos).LengthSquared();
+            if (distSq >= bestDistSq)
+                continue;
+
             if (!TryResolveAssisterClashWeapon(candidate, assistComp, out var candidateWeapon))
                 continue;
 
+            bestDistSq = distSq;
             disengagedAssister = candidate;
             disengagedWeapon = candidateWeapon;
-            return true;
         }
 
-        disengagedAssister = default;
-        disengagedWeapon = default;
-        return false;
+        return disengagedAssister.IsValid();
     }
 
     private bool TryResolveAssisterClashWeapon(

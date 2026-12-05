@@ -36,3 +36,10 @@ city-clash-assist-stat-coin = +{$value} Coin
 city-clash-assist-stat-coins = +{$value} Coins
 city-clash-assist-stat-penalty = -{$value} Enemy Pwr
 city-clash-examine-assist = Assist: [color=#f2c14e]{$stats}[/color]
+city-clash-hud-you = YOU
+city-clash-hud-enemy = ENEMY
+city-clash-hud-ally = ALLY
+city-clash-hud-you-assist = YOU (ASSIST)
+city-clash-hud-vs = VS
+city-clash-hud-allies-count = +{$count} ALLY
+city-clash-hud-enemies-count = +{$count} ENEMY

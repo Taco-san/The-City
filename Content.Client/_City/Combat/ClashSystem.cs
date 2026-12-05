@@ -13,6 +13,7 @@ public sealed partial class ClashSystem : Content.Shared._City.Combat.SharedClas
     public override void Initialize()
     {
         base.Initialize();
+        _overlay.AddOverlay(new ClashHighlightOverlay());
         _overlay.AddOverlay(new ClashTelegraphOverlay());
         _overlay.AddOverlay(new ClashRollOverlay());
 
@@ -22,6 +23,7 @@ public sealed partial class ClashSystem : Content.Shared._City.Combat.SharedClas
     public override void Shutdown()
     {
         base.Shutdown();
+        _overlay.RemoveOverlay<ClashHighlightOverlay>();
         _overlay.RemoveOverlay<ClashTelegraphOverlay>();
         _overlay.RemoveOverlay<ClashRollOverlay>();
     }

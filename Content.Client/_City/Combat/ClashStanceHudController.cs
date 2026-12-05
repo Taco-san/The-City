@@ -5,25 +5,31 @@ using Content.Client.UserInterface.Systems.Hotbar.Widgets;
 using Content.Shared._City.Combat;
 using Content.Shared._City.Input;
 using Robust.Client.Input;
+using Robust.Client.Player;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controllers;
+using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Timing;
 
 namespace Content.Client._City.Combat;
 
 /// <summary>
-/// Mounts <see cref="ClashStanceHudControl"/> directly above the hands hotbar and updates it
-/// whenever the player's active held clash weapon or its active stance changes.
+/// Mounts <see cref="ClashStanceHudControl"/> and <see cref="ClashRollHudControl"/> directly above the hands hotbar.
+/// During an active clash involving the local player, swaps the stance HUD out to show the live clash rolling HUD.
 /// </summary>
 public sealed partial class ClashStanceHudController : UIController, IOnStateEntered<GameplayState>, IOnStateExited<GameplayState>
 {
     [Dependency] private IEntityManager _entities = default!;
     [Dependency] private IInputManager _input = default!;
+    [Dependency] private IPlayerManager _player = default!;
+    [Dependency] private IGameTiming _timing = default!;
 
     [UISystemDependency] private readonly HandsSystem? _hands = default;
     [UISystemDependency] private readonly SharedClashStanceSystem? _stances = default;
 
+    private BoxContainer? _rootContainer;
     private ClashStanceHudControl? _hud;
+    private ClashRollHudControl? _clashHud;
 
     private EntityUid? _lastEntity;
     private LocId? _lastStanceName;
@@ -62,22 +68,46 @@ public sealed partial class ClashStanceHudController : UIController, IOnStateEnt
             return;
 
         _hud ??= new ClashStanceHudControl();
-        if (_hud.Parent != container)
+        _clashHud ??= new ClashRollHudControl();
+
+        if (_rootContainer == null)
+        {
+            _rootContainer = new BoxContainer
+            {
+                Orientation = BoxContainer.LayoutOrientation.Vertical,
+                HorizontalAlignment = Control.HAlignment.Center,
+                MouseFilter = Control.MouseFilterMode.Ignore,
+            };
+        }
+
+        if (_hud.Parent != _rootContainer)
         {
             _hud.Orphan();
-            container.AddChild(_hud);
+            _rootContainer.AddChild(_hud);
+        }
+
+        if (_clashHud.Parent != _rootContainer)
+        {
+            _clashHud.Orphan();
+            _rootContainer.AddChild(_clashHud);
+        }
+
+        if (_rootContainer.Parent != container)
+        {
+            _rootContainer.Orphan();
+            container.AddChild(_rootContainer);
         }
 
         // Place immediately above Hotbar (the last child) and below storage containers.
         if (container.ChildCount >= 2)
-            _hud.SetPositionInParent(container.ChildCount - 2);
+            _rootContainer.SetPositionInParent(container.ChildCount - 2);
 
         ResetCache();
     }
 
     private void UnmountHud()
     {
-        _hud?.Orphan();
+        _rootContainer?.Orphan();
         ResetCache();
     }
 
@@ -101,17 +131,37 @@ public sealed partial class ClashStanceHudController : UIController, IOnStateEnt
         if (_hands == null || _stances == null)
             return;
 
-        if (_hud?.Parent == null)
+        if (_rootContainer?.Parent == null)
         {
             MountHud();
-            if (_hud?.Parent == null)
+            if (_rootContainer?.Parent == null)
                 return;
         }
+
+        var viewer = _player.LocalSession?.AttachedEntity;
+        if (ClashVisualHelper.TryGetLocalClash(_entities, viewer, out var localClash))
+        {
+            if (_hud != null && (_lastVisible || _hud.Visible))
+            {
+                _hud.Visible = false;
+                ResetCache();
+            }
+
+            if (_clashHud != null)
+            {
+                _clashHud.UpdateClash(_entities, localClash, _timing.CurTime);
+                _clashHud.Visible = true;
+            }
+            return;
+        }
+
+        if (_clashHud != null && _clashHud.Visible)
+            _clashHud.Visible = false;
 
         var held = _hands.GetActiveHandEntity();
         if (held == null || !_entities.TryGetComponent<ClashWeaponComponent>(held.Value, out var weaponComp))
         {
-            if (_lastVisible)
+            if (_lastVisible && _hud != null)
             {
                 _hud.Visible = false;
                 ResetCache();
@@ -148,7 +198,10 @@ public sealed partial class ClashStanceHudController : UIController, IOnStateEnt
         _lastKeyHint = keyHint;
         _lastVisible = true;
 
-        _hud.UpdateStats(stats, keyHint);
-        _hud.Visible = true;
+        if (_hud != null)
+        {
+            _hud.UpdateStats(stats, keyHint);
+            _hud.Visible = true;
+        }
     }
 }
