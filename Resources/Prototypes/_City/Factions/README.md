@@ -13,13 +13,12 @@ For a faction named `<Name>` (example below: **Liu** for Liu Association):
 ```text
 Resources/
 ├── Prototypes/_City/
-│   ├── Factions/<Name>/
-│   │   ├── faction.yml      # CityFaction, Department, NpcFaction, Access, Radio, Icons, PlayTimeTracker
-│   │   ├── jobs.yml         # Job(s) + CityFactionSpecial, StartingGear, Job SpawnPoints
-│   │   ├── gear.yml         # ID Card, PDA, Encryption Key, Headset, Uniform/Coat
-│   │   └── mobs.yml         # Admin-spawnable / NPC MobHuman entities
-│   └── Weapons/<Name>/
-│       └── <name>_weapons.yml  # Faction ClashWeapons & ClashStances
+│   └── Factions/<Name>/
+│       ├── faction.yml      # CityFaction, Department, NpcFaction, Access, Radio, Icons, PlayTimeTracker
+│       ├── jobs.yml         # Job(s) + CityFactionSpecial, StartingGear, Job SpawnPoints
+│       ├── weapons.yml      # Faction ClashWeapons & ClashStances
+│       ├── gear.yml         # ID Card, PDA, Encryption Key, Headset, Uniform/Coat
+│       └── mobs.yml         # Admin-spawnable / NPC MobHuman entities
 ├── Locale/en-US/_City/
 │   └── factions/
 │       └── <name>.ftl       # Localized strings (prefixed with city-)
@@ -33,7 +32,6 @@ Resources/
 ### 1. Copy the Zwei Association Folder as a Template
 1. Copy `Resources/Prototypes/_City/Factions/Zwei/` to `Resources/Prototypes/_City/Factions/Liu/`.
 2. Copy `Resources/Locale/en-US/_City/factions/zwei.ftl` to `Resources/Locale/en-US/_City/factions/liu.ftl`.
-3. Create `Resources/Prototypes/_City/Weapons/Liu/liu_weapons.yml`.
 
 > [!NOTE]
 > Follow [`GEMINI.md`](../../../../GEMINI.md): prefix all prototype IDs with `City` (e.g. `CityFactionLiu`, `CityLiuFixer`) and all localization keys with `city-` (e.g. `city-faction-liu-name`).
@@ -140,4 +138,4 @@ Add the new job ID(s) under `availableJobs:` in `Resources/Prototypes/Maps/debug
 ### 7. Swapping Placeholder Sprites for Custom `.rsi` Art
 All Zwei prototypes inherit vanilla sprites cleanly so nothing blocks testing:
 - **Status / Job Icons**: place a 32x32 `.rsi` in `Resources/Textures/_City/Interface/Factions/<name>.rsi` and update `sprite:` + `state:` in `faction.yml` and `City<Name>IDCard` in `gear.yml`.
-- **Uniforms / Coats / Weapons**: place `.rsi` files in `Resources/Textures/_City/Clothing/...` or `Resources/Textures/_City/Weapons/...`, then add `Sprite` / `Clothing` `sprite:` overrides in `gear.yml` or `<name>_weapons.yml` (paths are relative to `/Textures/`, e.g. `_City/Clothing/Uniforms/zwei_fixer.rsi`).
+- **Uniforms / Coats / Weapons**: place `.rsi` files in `Resources/Textures/_City/Clothing/...` or `Resources/Textures/_City/Weapons/...`, then add `Sprite` / `Clothing` `sprite:` overrides in `gear.yml` or `weapons.yml` (paths are relative to `/Textures/`, e.g. `_City/Clothing/Uniforms/zwei_fixer.rsi`).
