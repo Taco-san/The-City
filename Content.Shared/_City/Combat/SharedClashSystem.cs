@@ -1,9 +1,13 @@
 using Content.Shared.ActionBlocker;
+using Content.Shared.Actions;
 using Content.Shared.Damage;
 using Content.Shared.Interaction.Events;
+using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Events;
+using Content.Shared.Popups;
 using Content.Shared.Weapons.Melee.Events;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Prototypes;
 
 namespace Content.Shared._City.Combat;
 
@@ -15,6 +19,11 @@ namespace Content.Shared._City.Combat;
 public abstract partial class SharedClashSystem : EntitySystem
 {
     [Dependency] private ActionBlockerSystem _blocker = default!;
+    [Dependency] private SharedActionsSystem _actions = default!;
+    [Dependency] private MobStateSystem _mobState = default!;
+    [Dependency] private SharedPopupSystem _popup = default!;
+
+    private static readonly EntProtoId FriendlyDuelActionProto = "CityActionFriendlyDuelToggle";
 
     /// <summary>
     /// Reach of the frontal clash/hit cone, in tiles.
@@ -86,6 +95,49 @@ public abstract partial class SharedClashSystem : EntitySystem
         SubscribeLocalEvent<ClashAssistComponent, ComponentShutdown>(OnClashAssistShutdown);
         SubscribeLocalEvent<ClashAssistComponent, UpdateCanMoveEvent>(OnClashAssistUpdateCanMove);
         SubscribeLocalEvent<ClashAssistComponent, ChangeDirectionAttemptEvent>(OnClashAssistChangeDirection);
+
+        SubscribeLocalEvent<ClashFriendlyDuelComponent, MapInitEvent>(OnFriendlyDuelMapInit);
+        SubscribeLocalEvent<ClashFriendlyDuelComponent, ComponentShutdown>(OnFriendlyDuelShutdown);
+        SubscribeLocalEvent<ClashFriendlyDuelComponent, ToggleFriendlyDuelActionEvent>(OnToggleFriendlyDuelAction);
+    }
+
+    private void OnFriendlyDuelMapInit(Entity<ClashFriendlyDuelComponent> ent, ref MapInitEvent args)
+    {
+        _actions.AddAction(ent.Owner, ref ent.Comp.ActionEntity, FriendlyDuelActionProto);
+        Dirty(ent);
+    }
+
+    private void OnFriendlyDuelShutdown(Entity<ClashFriendlyDuelComponent> ent, ref ComponentShutdown args)
+    {
+        _actions.RemoveAction(ent.Owner, ent.Comp.ActionEntity);
+    }
+
+    private void OnToggleFriendlyDuelAction(Entity<ClashFriendlyDuelComponent> ent, ref ToggleFriendlyDuelActionEvent args)
+    {
+        if (args.Handled)
+            return;
+
+        args.Handled = true;
+
+        if (_mobState.IsIncapacitated(ent.Owner))
+            return;
+
+        ent.Comp.Enabled = !ent.Comp.Enabled;
+        Dirty(ent);
+
+        if (ent.Comp.ActionEntity != null)
+            _actions.SetToggled(ent.Comp.ActionEntity, ent.Comp.Enabled);
+
+        var msg = ent.Comp.Enabled
+            ? "city-clash-friendly-duel-enabled"
+            : "city-clash-friendly-duel-disabled";
+        var popupType = ent.Comp.Enabled ? PopupType.MediumCaution : PopupType.Small;
+        _popup.PopupClient(Loc.GetString(msg), ent.Owner, ent.Owner, popupType);
+    }
+
+    public bool IsFriendlyDuelEnabled(EntityUid uid)
+    {
+        return TryComp<ClashFriendlyDuelComponent>(uid, out var duel) && duel.Enabled;
     }
 
     private void OnAttemptMelee(Entity<ClashWeaponComponent> ent, ref AttemptMeleeEvent args)

@@ -2,6 +2,7 @@ using System.Globalization;
 using Content.Server._City.Sanity;
 using Content.Server.NPC.Components;
 using Content.Shared._City.Combat;
+using Content.Shared._City.Factions;
 using Content.Shared.Camera;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Systems;
@@ -42,6 +43,7 @@ public sealed partial class ClashSystem : SharedClashSystem
     [Dependency] private SharedCameraRecoilSystem _recoil = default!;
     [Dependency] private SanitySystem _sanity = default!;
     [Dependency] private SharedClashStanceSystem _stances = default!;
+    [Dependency] private SharedCityFactionSystem _factions = default!;
 
     public const int MinClashSpChange = 5;
     public const int MaxClashSpChange = 10;
@@ -167,6 +169,27 @@ public sealed partial class ClashSystem : SharedClashSystem
         }
     }
 
+    private bool IsFriendlyDuelAllowed(EntityUid attacker, EntityUid target)
+    {
+        return IsFriendlyDuelEnabled(attacker) || IsFriendlyDuelEnabled(target);
+    }
+
+    private bool ShouldProtectAlly(EntityUid attacker, EntityUid target)
+    {
+        return _factions.AreAllied(attacker, target) && !IsFriendlyDuelAllowed(attacker, target);
+    }
+
+    private bool AreBothClashersAllied(EntityUid user, EntityUid fighter)
+    {
+        var primary = TryComp<ClashAssistComponent>(fighter, out var assist)
+            ? assist.PrimaryAlly
+            : fighter;
+
+        return TryComp<ClashRollComponent>(primary, out var roll) &&
+               _factions.AreAllied(user, primary) &&
+               _factions.AreAllied(user, roll.Opponent);
+    }
+
     /// <summary>
     /// Starts a clash between <paramref name="attacker"/> (just swung) and <paramref name="defender"/> (mid wind-up).
     /// Every round is rolled now and played back over time; see <see cref="ApplyRoundResult"/> and <see cref="FinishClash"/>.
@@ -174,6 +197,9 @@ public sealed partial class ClashSystem : SharedClashSystem
     /// <returns>False if <paramref name="defender"/> has no valid wind-up to clash with.</returns>
     public bool StartClash(EntityUid attacker, Entity<ClashWeaponComponent> attackerWeapon, EntityUid defender)
     {
+        if (ShouldProtectAlly(attacker, defender))
+            return false;
+
         if (HasComp<ClashRollComponent>(attacker) || HasComp<ClashRollComponent>(defender) ||
             HasComp<ClashAssistComponent>(attacker) || HasComp<ClashAssistComponent>(defender))
             return false;

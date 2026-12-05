@@ -152,6 +152,25 @@ public sealed partial class ClashSystem
             return;
         }
 
+        // Align with same-faction / allied fighters by default unless friendly duels are enabled.
+        if (!IsFriendlyDuelEnabled(assister))
+        {
+            var alliedWithTarget = _factions.AreAllied(assister, targetPrimary);
+            var alliedWithOpponent = _factions.AreAllied(assister, allyPrimary);
+
+            if (alliedWithTarget && alliedWithOpponent)
+            {
+                _popup.PopupEntity(Loc.GetString("city-clash-ally-protected"), assister, assister);
+                return;
+            }
+
+            if (alliedWithTarget)
+            {
+                (allyPrimary, targetPrimary) = (targetPrimary, allyPrimary);
+                (allyRoll, targetRoll) = (targetRoll, allyRoll);
+            }
+        }
+
         var (initiator, initiatorRoll, responder, responderRoll) = allyRoll.Initiator
             ? (allyPrimary, allyRoll, targetPrimary, targetRoll)
             : (targetPrimary, targetRoll, allyPrimary, allyRoll);

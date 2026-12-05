@@ -1,0 +1,17 @@
+- type: entity
+  parent: BaseMentalAction
+  id: CityActionFriendlyDuelToggle
+  name: Friendly Duels
+  description: Toggle ally clash protection. When enabled, you can clash and hit faction allies for friendly duels.
+  components:
+  - type: Action
+    priority: -99
+  - type: Sprite
+    layers:
+    - texture: Interface/Actions/disarmOff.png
+      map: ["enum.ActionVisuals.Icon"]
+    - texture: Interface/Actions/harm.png
+      map: ["enum.ActionVisuals.IconToggled"]
+      visible: false
+  - type: InstantAction
+    event: !type:ToggleFriendlyDuelActionEvent

@@ -89,7 +89,7 @@ public sealed partial class ClashSystem
                     break;
 
                 var b = _pendingSwings[j];
-                if (b.Comp.Clashed)
+                if (b.Comp.Clashed || ShouldProtectAlly(a.Owner, b.Owner))
                     continue;
 
                 // Whoever has the other in their arc is the attacker.
@@ -160,9 +160,14 @@ public sealed partial class ClashSystem
         var best = float.MaxValue;
         var coords = _transform.GetMapCoordinates(user);
 
+        var allowFriendlyDuels = IsFriendlyDuelEnabled(user);
+
         foreach (var other in _lookup.GetEntitiesInRange<ClashRollComponent>(coords, ClashRange))
         {
             if (other.Owner == user || _mobState.IsIncapacitated(other.Owner))
+                continue;
+
+            if (!allowFriendlyDuels && AreBothClashersAllied(user, other.Owner))
                 continue;
 
             if (!InFrontalCone(user, facing, other.Owner, out var dist) || dist >= best)
@@ -175,6 +180,9 @@ public sealed partial class ClashSystem
         foreach (var other in _lookup.GetEntitiesInRange<ClashAssistComponent>(coords, ClashRange))
         {
             if (other.Owner == user || _mobState.IsIncapacitated(other.Owner))
+                continue;
+
+            if (!allowFriendlyDuels && AreBothClashersAllied(user, other.Owner))
                 continue;
 
             if (!InFrontalCone(user, facing, other.Owner, out var dist) || dist >= best)
@@ -201,6 +209,9 @@ public sealed partial class ClashSystem
             if (other.Owner == user || other.Comp.Clashed || HasComp<ClashRollComponent>(other.Owner))
                 continue;
 
+            if (ShouldProtectAlly(user, other.Owner))
+                continue;
+
             if (!InFrontalCone(user, facing, other.Owner, out var dist) || dist >= best)
                 continue;
 
@@ -223,6 +234,9 @@ public sealed partial class ClashSystem
         foreach (var other in _lookup.GetEntitiesInRange<DamageableComponent>(coords, ClashRange))
         {
             if (other.Owner == user || other.Owner == weapon || _mobState.IsDead(other.Owner))
+                continue;
+
+            if (ShouldProtectAlly(user, other.Owner))
                 continue;
 
             if (!InFrontalCone(user, facing, other.Owner, out var dist) || dist >= best)

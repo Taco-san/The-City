@@ -76,6 +76,7 @@
   - type: Stamina
   # City-Start
   - type: Sanity
+  - type: ClashFriendlyDuel
   # City-End
   - type: StunVisuals
   - type: MobState

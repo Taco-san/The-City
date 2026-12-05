@@ -16,7 +16,8 @@ Resources/
 │   ├── Factions/<Name>/
 │   │   ├── faction.yml      # CityFaction, Department, NpcFaction, Access, Radio, Icons, PlayTimeTracker
 │   │   ├── jobs.yml         # Job(s) + CityFactionSpecial, StartingGear, Job SpawnPoints
-│   │   └── gear.yml         # ID Card, PDA, Encryption Key, Headset, Uniform/Coat, Admin Mob
+│   │   ├── gear.yml         # ID Card, PDA, Encryption Key, Headset, Uniform/Coat
+│   │   └── mobs.yml         # Admin-spawnable / NPC MobHuman entities
 │   └── Weapons/<Name>/
 │       └── <name>_weapons.yml  # Faction ClashWeapons & ClashStances
 ├── Locale/en-US/_City/
@@ -104,7 +105,9 @@ In `gear.yml`, define:
 3. `CityEncryptionKeyLiu` (`channels: [ CityLiu ]`, `defaultChannel: CityLiu`)
 4. `CityClothingHeadsetLiu` (`key_slots: [ CityEncryptionKeyLiu, EncryptionKeyCommon ]`)
 5. Uniform/coat/gear entity overrides (`CityClothingUniformLiuFixer`, `CityClothingOuterLiuCoat` with `CityFactionBadge` `priority: 0`)
-6. An admin-spawnable mob (`CityMobLiuFixer`) with `Loadout` + `CityFactionMember` so you can immediately spawn NPCs/test dummies via the spawn menu.
+
+In `mobs.yml`, define:
+1. An admin-spawnable mob (`CityMobLiuFixer`) with `Loadout` + `CityFactionMember` so you can immediately spawn NPCs/test dummies via the spawn menu.
 
 > [!TIP]
 > **Badge Model (`CityFactionBadge`)**: Public HUD icons and examine affiliation lines for characters with an inventory are driven by the highest-priority `CityFactionBadge` worn outside pockets (e.g. an ID card inside an equipped PDA slot, or a faction coat/pin). Unequipping or pocketing the badge hides public affiliation and lets characters go undercover or wear another faction's badge, while `CityFactionMember` still tracks true faction membership and `NpcFaction` AI alignment.

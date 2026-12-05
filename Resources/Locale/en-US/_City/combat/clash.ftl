@@ -43,3 +43,6 @@ city-clash-hud-you-assist = YOU (ASSIST)
 city-clash-hud-vs = VS
 city-clash-hud-allies-count = +{$count} ALLY
 city-clash-hud-enemies-count = +{$count} ENEMY
+city-clash-friendly-duel-enabled = Friendly duels enabled: you can now clash and hit allies.
+city-clash-friendly-duel-disabled = Friendly duels disabled: you will always align with allies.
+city-clash-ally-protected = Ally protection active!

@@ -1,4 +1,4 @@
-# Zwei Association gear, ID/PDA, headset, clothing, and admin-spawnable mob.
+# Zwei Association gear, ID/PDA, headset, and clothing.
 # Placeholder sprites inherit vanilla items; swap Sprite/Clothing paths when custom .rsi art is ready.
 
 - type: entity
@@ -84,17 +84,3 @@
   - type: CityFactionBadge
     faction: CityFactionZwei
     priority: 0
-
-# Admin-spawnable / test NPC mob belonging to Zwei Association.
-- type: entity
-  parent: MobHuman
-  id: CityMobZweiFixer
-  name: Zwei Fixer
-  suffix: City, Zwei
-  components:
-  - type: Loadout
-    prototypes:
-    - CityZweiFixerGear
-  - type: CityFactionMember
-    faction: CityFactionZwei
-    rank: city-zwei-rank-fixer

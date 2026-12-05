@@ -1,0 +1,14 @@
+# Admin-spawnable / test NPC mobs belonging to Zwei Association.
+
+- type: entity
+  parent: MobHuman
+  id: CityMobZweiFixer
+  name: Zwei Fixer
+  suffix: City, Zwei
+  components:
+  - type: Loadout
+    prototypes:
+    - CityZweiFixerGear
+  - type: CityFactionMember
+    faction: CityFactionZwei
+    rank: city-zwei-rank-fixer
