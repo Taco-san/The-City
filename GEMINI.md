@@ -27,3 +27,7 @@ Soft fork of Space Station 14 (`space-wizards/space-station-14`). Custom work is
 - PRs use the `:cl:` changelog format (`.github/PULL_REQUEST_TEMPLATE.md`).
 - Do not run `dotnet build` or mass-reformat files unless asked.
 - Prefix new prototype IDs / Loc keys with `City` / `city-` to avoid clashes with upstream.
+
+## 4. Species & Content Scope
+- Only humans (`Human`) should be taken into account; no other species exist until further stated.
+- All upstream non-human species are disabled via partial prototype overrides in `Resources/Prototypes/_City/Partials/species.yml` (the `Resources/Prototypes/_City/Partials/` directory is registered as a partial prototype directory for overriding upstream prototypes without editing vanilla YAML).

@@ -1,0 +1,41 @@
+# Disable all upstream non-human roundstart species until further stated.
+# Gingerbread, Horror, and Skeleton already have roundStart: false upstream.
+# Human remains enabled (roundStart: true).
+
+- type: species
+  id: Arachnid
+  roundStart: false
+
+- type: species
+  id: Diona
+  roundStart: false
+
+- type: species
+  id: Dwarf
+  roundStart: false
+
+- type: species
+  id: Moth
+  roundStart: false
+
+- type: species
+  id: Reptilian
+  roundStart: false
+
+- type: species
+  id: SlimePerson
+  roundStart: false
+
+- type: species
+  id: Vox
+  roundStart: false
+
+- type: species
+  id: Vulpkanin
+  roundStart: false
+
+# Restrict random character species weights to Human only.
+- type: weightedRandomSpecies
+  id: SpeciesWeights
+  weights: !Clear
+    Human: 1

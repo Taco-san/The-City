@@ -31,6 +31,9 @@ namespace Content.Shared.Entry
         public override void Init()
         {
             IgnorePrototypes();
+            // City-Start
+            RegisterCityPartials();
+            // City-End
         }
 
         public override void PostInit()
