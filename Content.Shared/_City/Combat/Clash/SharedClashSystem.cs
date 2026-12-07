@@ -396,46 +396,52 @@ public abstract partial class SharedClashSystem : EntitySystem
     }
 
     /// <summary>
-    /// Damage accumulated from the opening base hit and any damage coins that have landed heads by <paramref name="now"/>.
+    /// Damage accumulated from all leftover coins that have landed by <paramref name="now"/>.
     /// </summary>
     public static float GetRunningDamage(ClashRollComponent roll, TimeSpan damageStart, TimeSpan now)
     {
-        var damage = roll.DamageBaseAmount;
+        var runningPower = roll.DamageBaseAmount;
+        var totalDamage = 0f;
         for (var i = 0; i < roll.DamageCoins.Count; i++)
         {
             if (now < damageStart + DamageCoinRollDuration * (i + 1))
                 break;
 
             if (roll.DamageCoins[i])
-                damage += roll.DamagePerCoinAmount;
+                runningPower += roll.DamagePerCoinAmount;
+
+            totalDamage += runningPower;
         }
 
-        return damage;
+        return totalDamage;
     }
 
     /// <summary>
-    /// Final total damage dealt across the opening base hit and all heads coins in the damage phase.
+    /// Final total damage dealt across all leftover coins in the damage phase.
     /// </summary>
     public static float GetTotalDamage(ClashRollComponent roll)
     {
-        var damage = roll.DamageBaseAmount;
+        var runningPower = roll.DamageBaseAmount;
+        var totalDamage = 0f;
         for (var i = 0; i < roll.DamageCoins.Count; i++)
         {
             if (roll.DamageCoins[i])
-                damage += roll.DamagePerCoinAmount;
+                runningPower += roll.DamagePerCoinAmount;
+
+            totalDamage += runningPower;
         }
 
-        return damage;
+        return totalDamage;
     }
 
     /// <summary>
-    /// Computes the guaranteed base damage (scaled from <paramref name="basePower"/>) and the per-coin heads bonus
-    /// (<c>maxDamage / startCoins</c>), preserving the damage type proportions of <paramref name="maxDamage"/>.
+    /// Computes the opening base damage (scaled from <paramref name="basePower"/>) and the per-heads power step
+    /// (scaled from <paramref name="coinPower"/>), preserving the damage type proportions of <paramref name="maxDamage"/>.
     /// </summary>
     public static void CalculateClashDamageBreakdown(
         DamageSpecifier maxDamage,
         int basePower,
-        int startCoins,
+        int coinPower,
         out DamageSpecifier baseDamage,
         out DamageSpecifier perCoinDamage)
     {
@@ -448,7 +454,7 @@ public abstract partial class SharedClashSystem : EntitySystem
         }
 
         baseDamage = basePower > 0 ? maxDamage * ((float) basePower / maxTotal) : new DamageSpecifier();
-        perCoinDamage = startCoins > 0 ? maxDamage / (float) startCoins : new DamageSpecifier();
+        perCoinDamage = coinPower > 0 ? maxDamage * ((float) coinPower / maxTotal) : new DamageSpecifier();
     }
 
     #endregion

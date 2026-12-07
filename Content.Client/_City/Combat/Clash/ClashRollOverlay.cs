@@ -299,7 +299,7 @@ public sealed partial class ClashRollOverlay : Overlay
                     continue;
 
                 var since = (curTime - land).TotalSeconds;
-                if (roll.DamageCoins[i] && since < NumberPopTime)
+                if (since < NumberPopTime)
                     scale += 0.45f * (float) (1 - since / NumberPopTime);
                 break;
             }

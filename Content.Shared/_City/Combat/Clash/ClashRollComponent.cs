@@ -123,13 +123,13 @@ public sealed partial class ClashRollComponent : Component
     public int DamageRollCount;
 
     /// <summary>
-    /// Total guaranteed base damage dealt at the start of the damage phase, for overlay display.
+    /// Total guaranteed base damage dealt at the start of the damage phase (and initial running power for coins), for overlay display.
     /// </summary>
     [DataField, AutoNetworkedField]
     public float DamageBaseAmount;
 
     /// <summary>
-    /// Total damage added per heads coin during the damage phase, for overlay display.
+    /// Running-power damage increment added per heads coin during the damage phase, for overlay display.
     /// </summary>
     [DataField, AutoNetworkedField]
     public float DamagePerCoinAmount;
@@ -154,25 +154,19 @@ public sealed partial class ClashRollComponent : Component
     public bool Initiator;
 
     /// <summary>
-    /// Guaranteed base damage dealt when entering the post-clash damage phase. Server-only.
+    /// Initial running-power damage (from <see cref="BasePower"/>) for leftover coin hits. Server-only.
     /// </summary>
     [ViewVariables]
     public DamageSpecifier DamageBase = new();
 
     /// <summary>
-    /// Damage dealt per heads coin landed during the post-clash damage phase. Server-only.
+    /// Running-power damage increment added per heads coin during the post-clash damage phase. Server-only.
     /// </summary>
     [ViewVariables]
     public DamageSpecifier DamagePerCoin = new();
 
     /// <summary>
-    /// Whether the opening guaranteed base hit has been applied. Server-only.
-    /// </summary>
-    [ViewVariables]
-    public bool DamageBaseApplied;
-
-    /// <summary>
-    /// Number of post-clash damage coins whose hit/glance has been applied. Server-only.
+    /// Number of post-clash damage coins whose hit has been applied. Server-only.
     /// </summary>
     [ViewVariables]
     public int ProcessedDamageCoins;

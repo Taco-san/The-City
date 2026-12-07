@@ -47,9 +47,8 @@ public sealed partial class ClashWeaponComponent : Component
     public SinAffinity SinAffinity = SinAffinity.None;
 
     /// <summary>
-    /// Maximum coin damage this weapon can deal across all <see cref="CoinCount"/> coins in a post-clash damage roll
-    /// (each heads coin adds <c>MaxDamage / CoinCount</c> on top of the guaranteed base damage from <see cref="BasePower"/>).
-    /// Falls back to <see cref="Content.Shared.Weapons.Melee.MeleeWeaponComponent.Damage"/> if empty.
+    /// Determines the damage type proportions for post-clash damage (scaled to <see cref="BasePower"/> and
+    /// <see cref="CoinPower"/>). Falls back to <see cref="Content.Shared.Weapons.Melee.MeleeWeaponComponent.Damage"/> if empty.
     /// </summary>
     [DataField, AutoNetworkedField]
     public DamageSpecifier MaxDamage = new();

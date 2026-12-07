@@ -46,7 +46,7 @@ public sealed partial class ClashSystem
             : (defender, defenderWeapon, defenderStats, attacker, defenderRemainingOwners);
 
         var maxDamage = ResolveWeaponMaxDamage(winner, winnerWeaponEntity, winnerStats);
-        CalculateClashDamageBreakdown(maxDamage, winnerStats.BasePower, winnerStats.CoinCount, out var damageBase, out var damagePerCoin);
+        CalculateClashDamageBreakdown(maxDamage, winnerStats.BasePower, winnerStats.CoinPower, out var damageBase, out var damagePerCoin);
         var damageCoins = RollDamageCoins(remainingOwners, loser);
 
         return attackerWon
@@ -99,8 +99,8 @@ public sealed partial class ClashSystem
     }
 
     /// <summary>
-    /// Advances the post-clash damage phase: deals the opening guaranteed base hit, then flips through
-    /// each leftover coin as it lands. Called on the initiator.
+    /// Advances the post-clash damage phase: flips through each leftover coin as it lands and deals the
+    /// current running power (base power + accumulated heads). Called on the initiator.
     /// </summary>
     private void UpdateDamagePhase(EntityUid self, ClashRollComponent roll, TimeSpan curTime)
     {
@@ -111,31 +111,12 @@ public sealed partial class ClashSystem
             ? (self, roll, roll.Opponent)
             : (roll.Opponent, opponentRoll, self);
 
-        if (!winnerRoll.DamageBaseApplied)
-        {
-            winnerRoll.DamageBaseApplied = true;
-            ApplyDamageBaseHit(winner, winnerRoll, loser);
-        }
-
         while (winnerRoll.ProcessedDamageCoins < winnerRoll.DamageCoins.Count &&
                curTime >= GetDamageCoinLandTime(winnerRoll, winnerRoll.ProcessedDamageCoins))
         {
             ApplyDamageCoinHit(winner, winnerRoll, loser, winnerRoll.ProcessedDamageCoins);
             winnerRoll.ProcessedDamageCoins++;
         }
-    }
-
-    private void ApplyDamageBaseHit(EntityUid winner, ClashRollComponent winnerRoll, EntityUid loser)
-    {
-        if (TerminatingOrDeleted(winner) || TerminatingOrDeleted(loser) || _mobState.IsIncapacitated(winner))
-            return;
-
-        if (!winnerRoll.DamageBase.AnyPositive())
-            return;
-
-        SwingAt(winner, loser, flip: false, roll: winnerRoll);
-        ApplyDamageStrike(winner, winnerRoll, loser, winnerRoll.DamageBase, DamageBaseHitKick);
-        ApplyOutnumberedCounterDamage(winner, winnerRoll, loser, winnerRoll.DamageBase, DamageBaseHitKick, flip: false);
     }
 
     private void ApplyDamageCoinHit(EntityUid winner, ClashRollComponent winnerRoll, EntityUid loser, int coinIndex)
@@ -148,16 +129,19 @@ public sealed partial class ClashSystem
         SwingAt(strikeActor, loser, flip, roll: strikeActor == winner ? winnerRoll : null);
 
         var isHeads = winnerRoll.DamageCoins[coinIndex];
-        if (isHeads)
+        var headsSoFar = 0;
+        for (var i = 0; i <= coinIndex; i++)
         {
-            ApplyDamageStrike(winner, winnerRoll, loser, winnerRoll.DamagePerCoin, DamageCoinHitKick);
-            ApplyOutnumberedCounterDamage(winner, winnerRoll, loser, winnerRoll.DamagePerCoin, DamageCoinHitKick, flip);
+            if (winnerRoll.DamageCoins[i])
+                headsSoFar++;
         }
-        else
-        {
-            var glanceSound = TryGetClashWeapon(winner, winnerRoll, out _, out var melee) ? melee.SwingSound : null;
-            _audio.PlayPvs(glanceSound ?? RoundTieSound, loser);
-        }
+
+        var strikeDamage = headsSoFar > 0
+            ? winnerRoll.DamageBase + winnerRoll.DamagePerCoin * (float) headsSoFar
+            : winnerRoll.DamageBase;
+
+        ApplyDamageStrike(winner, winnerRoll, loser, strikeDamage, DamageCoinHitKick);
+        ApplyOutnumberedCounterDamage(winner, winnerRoll, loser, strikeDamage, DamageCoinHitKick, flip);
 
         ApplyCoinStatusEffects(winnerRoll, loser, coinIndex, isHeads);
     }

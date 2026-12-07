@@ -56,7 +56,7 @@ public sealed class SharedCityStatusEffectSystem : EntitySystem
         if (count <= 0)
             return false;
 
-        if (!_statusEffects.TryAddStatusEffect(target, effectProto, out var created, resolvedDuration))
+        if (!_statusEffects.TrySetStatusEffectDuration(target, effectProto, out var created, resolvedDuration))
             return false;
 
         if (!TryComp<CityStatusEffectComponent>(created, out var createdComp))
@@ -93,15 +93,8 @@ public sealed class SharedCityStatusEffectSystem : EntitySystem
 
         var resolvedDuration = duration ?? DefaultDuration;
 
-        if (!_statusEffects.TryGetStatusEffect(target, effectProto, out var effectEnt))
-        {
-            if (!_statusEffects.TryAddStatusEffect(target, effectProto, out effectEnt, resolvedDuration))
-                return false;
-        }
-        else
-        {
-            _statusEffects.TrySetStatusEffectDuration(target, effectProto, resolvedDuration);
-        }
+        if (!_statusEffects.TrySetStatusEffectDuration(target, effectProto, out var effectEnt, resolvedDuration))
+            return false;
 
         if (!TryComp<CityStatusEffectComponent>(effectEnt, out var comp))
             return false;

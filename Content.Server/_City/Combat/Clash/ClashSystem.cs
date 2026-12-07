@@ -621,7 +621,6 @@ public sealed partial class ClashSystem : SharedClashSystem
         roll.CoinOwnersAfterRound = coinOwnersAfterRound;
         roll.DamageBase = damageBase;
         roll.DamagePerCoin = damagePerCoin;
-        roll.DamageBaseApplied = false;
         roll.ProcessedDamageCoins = 0;
         roll.ProcessedRounds = 0;
         roll.SoundRound = 0;
