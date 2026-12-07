@@ -1,0 +1,28 @@
+- type: entity
+  id: CityStatusEffectBase
+  abstract: true
+  components:
+  - type: StatusEffect
+  - type: CityStatusEffect
+  - type: RejuvenateRemovedStatusEffect
+
+- type: entity
+  parent: CityStatusEffectBase
+  id: CityStatusEffectBleed
+  name: bleed
+  components:
+  - type: CityBleedStatusEffect
+
+- type: entity
+  parent: CityStatusEffectBase
+  id: CityStatusEffectRupture
+  name: rupture
+  components:
+  - type: CityRuptureStatusEffect
+
+- type: entity
+  parent: CityStatusEffectBase
+  id: CityStatusEffectSinking
+  name: sinking
+  components:
+  - type: CitySinkingStatusEffect

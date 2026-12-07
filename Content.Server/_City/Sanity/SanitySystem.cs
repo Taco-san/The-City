@@ -1,4 +1,4 @@
-using Content.Shared._City.Combat;
+using Content.Shared._City.Combat.Clash;
 using Content.Shared._City.Sanity;
 using Content.Shared.Damage.Systems;
 
