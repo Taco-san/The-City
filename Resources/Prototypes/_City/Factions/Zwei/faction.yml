@@ -51,23 +51,21 @@
   color: "#5B9BD5"
   longRange: true
 
-# Placeholder icon: swap sprite/state to a custom .rsi under /Textures/_City/ when ready.
 - type: statusIcon
   id: CityFactionIconZwei
   priority: 5
   locationPreference: Left
   isShaded: true
   icon:
-    sprite: /Textures/Interface/Misc/job_icons.rsi
-    state: SecurityOfficer
+    sprite: /Textures/_City/Interface/Factions/zwei.rsi
+    state: zwei_fixer_2
 
-# Placeholder icon: swap sprite/state to a custom .rsi under /Textures/_City/ when ready.
 - type: jobIcon
   parent: JobIcon
   id: CityJobIconZweiFixer
   icon:
-    sprite: /Textures/Interface/Misc/job_icons.rsi
-    state: SecurityOfficer
+    sprite: /Textures/_City/Interface/Factions/zwei.rsi
+    state: zwei_fixer_2
   jobName: city-job-name-zwei-fixer
 
 - type: playTimeTracker
