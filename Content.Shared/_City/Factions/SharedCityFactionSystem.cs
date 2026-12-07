@@ -3,7 +3,6 @@ using Content.Shared.Examine;
 using Content.Shared.Inventory;
 using Content.Shared.NPC.Systems;
 using Content.Shared.PDA;
-using Content.Shared.Roles;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._City.Factions;
@@ -162,26 +161,6 @@ public abstract partial class SharedCityFactionSystem : EntitySystem
         return false;
     }
 
-    public bool TryGetFaction(
-        EntityUid uid,
-        [NotNullWhen(true)] out CityFactionPrototype? faction,
-        CityFactionMemberComponent? comp = null)
-    {
-        faction = null;
-        if (!Resolve(uid, ref comp, false) || string.IsNullOrEmpty(comp.Faction.Id))
-            return false;
-
-        return ProtoMan.TryIndex(comp.Faction, out faction);
-    }
-
-    public bool IsInFaction(
-        EntityUid uid,
-        ProtoId<CityFactionPrototype> factionId,
-        CityFactionMemberComponent? comp = null)
-    {
-        return Resolve(uid, ref comp, false) && comp.Faction == factionId;
-    }
-
     public bool AreSameFaction(EntityUid a, EntityUid b)
     {
         return TryComp<CityFactionMemberComponent>(a, out var compA) &&
@@ -200,45 +179,5 @@ public abstract partial class SharedCityFactionSystem : EntitySystem
             return false;
 
         return NpcFaction.IsEntityHostile(a, b);
-    }
-
-    public bool TryGetFactionForDepartment(
-        ProtoId<DepartmentPrototype> departmentId,
-        [NotNullWhen(true)] out CityFactionPrototype? faction)
-    {
-        foreach (var candidate in ProtoMan.EnumeratePrototypes<CityFactionPrototype>())
-        {
-            if (candidate.Department == departmentId)
-            {
-                faction = candidate;
-                return true;
-            }
-        }
-
-        faction = null;
-        return false;
-    }
-
-    public bool TryGetFactionForJob(
-        ProtoId<JobPrototype> jobId,
-        [NotNullWhen(true)] out CityFactionPrototype? faction)
-    {
-        foreach (var candidate in ProtoMan.EnumeratePrototypes<CityFactionPrototype>())
-        {
-            if (candidate.Department is not { } deptId ||
-                !ProtoMan.TryIndex(deptId, out var dept))
-            {
-                continue;
-            }
-
-            if (dept.Roles.Contains(jobId))
-            {
-                faction = candidate;
-                return true;
-            }
-        }
-
-        faction = null;
-        return false;
     }
 }

@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Content.Shared._City.Input;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Examine;
@@ -71,23 +70,6 @@ public sealed partial class SharedClashStanceSystem : EntitySystem
 
         if (stances.SwitchSound != null)
             _audio.PlayPredicted(stances.SwitchSound, user, user);
-    }
-
-    /// <summary>
-    /// Gets the active <see cref="ClashStance"/> for <paramref name="weapon"/>, if it has any stances configured.
-    /// </summary>
-    public bool TryGetActiveStance(
-        EntityUid weapon,
-        [NotNullWhen(true)] out ClashStance? stance,
-        ClashStancesComponent? comp = null)
-    {
-        stance = null;
-        if (!Resolve(weapon, ref comp, false) || comp.Stances.Count == 0)
-            return false;
-
-        var index = Math.Clamp(comp.ActiveStanceIndex, 0, comp.Stances.Count - 1);
-        stance = comp.Stances[index];
-        return true;
     }
 
     /// <summary>

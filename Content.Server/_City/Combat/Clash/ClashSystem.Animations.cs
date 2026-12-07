@@ -19,7 +19,6 @@ public sealed partial class ClashSystem
     // Camera kicks (strength in tiles of view offset).
     public const float ClashStartKick = 0.15f;
     public const float RoundLoseKick = 0.2f;
-    public const float DamageBaseHitKick = 0.2f;
     public const float DamageCoinHitKick = 0.25f;
     public const float ClashLoseKick = 0.5f;
     public const float ClashTieKick = 0.25f;

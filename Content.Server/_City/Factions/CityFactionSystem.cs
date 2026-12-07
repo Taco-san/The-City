@@ -41,21 +41,6 @@ public sealed partial class CityFactionSystem : SharedCityFactionSystem
         SyncNpcFaction(entity, comp);
     }
 
-    public void RemoveFaction(EntityUid entity)
-    {
-        if (!TryComp<CityFactionMemberComponent>(entity, out var comp))
-            return;
-
-        if (!string.IsNullOrEmpty(comp.Faction.Id) &&
-            ProtoMan.TryIndex(comp.Faction, out var faction) &&
-            faction.NpcFaction is { } npcFaction)
-        {
-            NpcFaction.RemoveFaction(entity, npcFaction);
-        }
-
-        RemComp<CityFactionMemberComponent>(entity);
-    }
-
     private void SyncNpcFaction(EntityUid entity, CityFactionMemberComponent comp)
     {
         if (string.IsNullOrEmpty(comp.Faction.Id) ||

@@ -111,11 +111,7 @@ public readonly record struct EffectiveClashStats(
     int ActiveStanceIndex,
     int StanceCount,
     ClashAssistStats Assist,
-    Dictionary<int, List<CityStatusEffectSpec>> CoinStatusEffects)
-{
-    public int MinPower => BasePower;
-    public int MaxPower => BasePower + CoinCount * CoinPower;
-}
+    Dictionary<int, List<CityStatusEffectSpec>> CoinStatusEffects);
 
 /// <summary>
 /// Adds switchable fighting stances to a <see cref="ClashWeaponComponent"/> entity.
