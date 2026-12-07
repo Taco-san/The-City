@@ -13,7 +13,7 @@ public abstract partial class SharedSanitySystem : EntitySystem
     [Dependency] private AlertsSystem _alerts = default!;
 
     public const float BaseHeadsProbability = 0.5f;
-    public const float MaxSanityDisadvantage = 0.2f;
+    public const float MaxSanityAdvantage = 0.2f;
 
     public override void Initialize()
     {
@@ -90,21 +90,13 @@ public abstract partial class SharedSanitySystem : EntitySystem
     }
 
     /// <summary>
-    /// Computes coin heads chance for <paramref name="selfSp"/> facing <paramref name="opponentSp"/>.
-    /// Equal or higher SP yields 50%; lower SP incurs a linear penalty up to -20% (30%) at max SP spread.
+    /// Computes coin heads chance for <paramref name="selfSp"/> facing <paramref name="opponentSp"/>:
+    /// BaseHeadsProbability + (MaxSanityAdvantage / 85f) * max(0, selfSp - opponentSp), clamped to [0, 1].
     /// </summary>
-    public static float CalculateHeadsProbability(
-        int selfSp,
-        int opponentSp,
-        int minSp = SanityComponent.DefaultMinSanity,
-        int maxSp = SanityComponent.DefaultMaxSanity)
+    public static float CalculateHeadsProbability(int selfSp, int opponentSp)
     {
-        var maxDiff = maxSp - minSp;
-        if (maxDiff <= 0 || selfSp >= opponentSp)
-            return BaseHeadsProbability;
-
-        var deficit = Math.Clamp(opponentSp - selfSp, 0, maxDiff);
-        var penalty = (float) deficit / maxDiff * MaxSanityDisadvantage;
-        return Math.Clamp(BaseHeadsProbability - penalty, 0f, 1f);
+        var deviation = Math.Max(0, selfSp - opponentSp);
+        var chance = BaseHeadsProbability + (MaxSanityAdvantage / 85f) * deviation;
+        return Math.Clamp(chance, 0f, 1f);
     }
 }
