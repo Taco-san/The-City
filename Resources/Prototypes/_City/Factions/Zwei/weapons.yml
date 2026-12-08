@@ -43,6 +43,8 @@
   - type: ClashStances
     stances:
     - name: city-stance-zwei-guard
+      attackShape: Square
+      attackRange: 0.5
       coinPower: 3
       coinCount: 2
       maxDamage:
@@ -62,6 +64,9 @@
           amount: 2
           count: 3
     - name: city-stance-zwei-sweep
+      attackShape: Cone
+      attackRange: 1
+      attackAngle: 80
       coinPower: 3
       coinCount: 3
       maxDamage:

@@ -70,7 +70,13 @@ public sealed partial class ClashSystem
                 if (weapon != a.Owner && GetWielder(weapon) != a.Owner)
                     continue;
 
-                if (!TryFindActiveClashTarget(a.Owner, a.Comp.Direction, out var clashTarget))
+                if (!TryFindActiveClashTarget(
+                        a.Owner,
+                        a.Comp.Direction,
+                        a.Comp.AttackShape,
+                        a.Comp.AttackRange,
+                        a.Comp.AttackAngle,
+                        out var clashTarget))
                     continue;
 
                 TryJoinClash(a.Owner, (weapon, weaponComp), clashTarget.Value);
@@ -92,10 +98,10 @@ public sealed partial class ClashSystem
                 if (b.Comp.Clashed || ShouldProtectAlly(a.Owner, b.Owner))
                     continue;
 
-                // Whoever has the other in their arc is the attacker.
-                if (InFrontalCone(a.Owner, a.Comp.Direction, b.Owner, out _))
+                // Whoever has the other in their attack area is the attacker.
+                if (InAttackArea(a.Owner, a.Comp.Direction, b.Owner, a.Comp.AttackShape, a.Comp.AttackRange, a.Comp.AttackAngle, out _))
                     TryStartSwingClash(a, b.Owner);
-                else if (InFrontalCone(b.Owner, b.Comp.Direction, a.Owner, out _))
+                else if (InAttackArea(b.Owner, b.Comp.Direction, a.Owner, b.Comp.AttackShape, b.Comp.AttackRange, b.Comp.AttackAngle, out _))
                     TryStartSwingClash(b, a.Owner);
             }
         }
@@ -127,9 +133,16 @@ public sealed partial class ClashSystem
     #region Targeting
 
     /// <summary>
-    /// Is <paramref name="target"/> within <see cref="SharedClashSystem.ClashRange"/> and inside the frontal arc of <paramref name="user"/>?
+    /// Is <paramref name="target"/> inside the attack area defined by <paramref name="shape"/>, <paramref name="range"/>, and <paramref name="angle"/>?
     /// </summary>
-    private bool InFrontalCone(EntityUid user, Angle facing, EntityUid target, out float distance)
+    private bool InAttackArea(
+        EntityUid user,
+        Angle facing,
+        EntityUid target,
+        ClashAttackShape shape,
+        float range,
+        Angle angle,
+        out float distance)
     {
         distance = 0f;
         var userPos = _transform.GetMapCoordinates(user);
@@ -138,31 +151,29 @@ public sealed partial class ClashSystem
         if (userPos.MapId != targetPos.MapId)
             return false;
 
-        var delta = targetPos.Position - userPos.Position;
-        distance = delta.Length();
-        if (distance > ClashRange)
-            return false;
-
-        if (distance < 0.01f)
-            return true;
-
-        var diff = Angle.ShortestDistance(facing, delta.ToWorldAngle());
-        return Math.Abs(diff.Theta) <= ClashArc.Theta / 2;
+        return IsPointInAttackArea(userPos.Position, facing, targetPos.Position, shape, range, angle, out distance);
     }
 
     /// <summary>
     /// Finds the closest entity in front of <paramref name="user"/> that is currently engaged in an active clash
     /// (either as a primary fighter or an assister).
     /// </summary>
-    private bool TryFindActiveClashTarget(EntityUid user, Angle facing, [NotNullWhen(true)] out EntityUid? target)
+    private bool TryFindActiveClashTarget(
+        EntityUid user,
+        Angle facing,
+        ClashAttackShape shape,
+        float range,
+        Angle angle,
+        [NotNullWhen(true)] out EntityUid? target)
     {
         target = null;
         var best = float.MaxValue;
         var coords = _transform.GetMapCoordinates(user);
+        var lookupRange = GetAttackLookupRange(shape, range);
 
         var allowFriendlyDuels = IsFriendlyDuelEnabled(user);
 
-        foreach (var other in _lookup.GetEntitiesInRange<ClashRollComponent>(coords, ClashRange))
+        foreach (var other in _lookup.GetEntitiesInRange<ClashRollComponent>(coords, lookupRange))
         {
             if (other.Owner == user || _mobState.IsIncapacitated(other.Owner))
                 continue;
@@ -170,14 +181,14 @@ public sealed partial class ClashSystem
             if (!allowFriendlyDuels && AreBothClashersAllied(user, other.Owner))
                 continue;
 
-            if (!InFrontalCone(user, facing, other.Owner, out var dist) || dist >= best)
+            if (!InAttackArea(user, facing, other.Owner, shape, range, angle, out var dist) || dist >= best)
                 continue;
 
             best = dist;
             target = other.Owner;
         }
 
-        foreach (var other in _lookup.GetEntitiesInRange<ClashAssistComponent>(coords, ClashRange))
+        foreach (var other in _lookup.GetEntitiesInRange<ClashAssistComponent>(coords, lookupRange))
         {
             if (other.Owner == user || _mobState.IsIncapacitated(other.Owner))
                 continue;
@@ -185,7 +196,7 @@ public sealed partial class ClashSystem
             if (!allowFriendlyDuels && AreBothClashersAllied(user, other.Owner))
                 continue;
 
-            if (!InFrontalCone(user, facing, other.Owner, out var dist) || dist >= best)
+            if (!InAttackArea(user, facing, other.Owner, shape, range, angle, out var dist) || dist >= best)
                 continue;
 
             best = dist;
@@ -198,13 +209,20 @@ public sealed partial class ClashSystem
     /// <summary>
     /// Finds the closest entity in front of <paramref name="user"/> with an unresolved swing.
     /// </summary>
-    private bool TryFindOpposingSwing(EntityUid user, Angle facing, [NotNullWhen(true)] out EntityUid? defender)
+    private bool TryFindOpposingSwing(
+        EntityUid user,
+        Angle facing,
+        ClashAttackShape shape,
+        float range,
+        Angle angle,
+        [NotNullWhen(true)] out EntityUid? defender)
     {
         defender = null;
         var best = float.MaxValue;
         var coords = _transform.GetMapCoordinates(user);
+        var lookupRange = GetAttackLookupRange(shape, range);
 
-        foreach (var other in _lookup.GetEntitiesInRange<ActiveSwingComponent>(coords, ClashRange))
+        foreach (var other in _lookup.GetEntitiesInRange<ActiveSwingComponent>(coords, lookupRange))
         {
             if (other.Owner == user || other.Comp.Clashed || HasComp<ClashRollComponent>(other.Owner))
                 continue;
@@ -212,7 +230,7 @@ public sealed partial class ClashSystem
             if (ShouldProtectAlly(user, other.Owner))
                 continue;
 
-            if (!InFrontalCone(user, facing, other.Owner, out var dist) || dist >= best)
+            if (!InAttackArea(user, facing, other.Owner, shape, range, angle, out var dist) || dist >= best)
                 continue;
 
             best = dist;
@@ -225,13 +243,20 @@ public sealed partial class ClashSystem
     /// <summary>
     /// Finds the closest damageable, living entity in front of <paramref name="user"/>.
     /// </summary>
-    private EntityUid? FindHitTarget(EntityUid user, EntityUid weapon, Angle facing)
+    private EntityUid? FindHitTarget(
+        EntityUid user,
+        EntityUid weapon,
+        Angle facing,
+        ClashAttackShape shape,
+        float range,
+        Angle angle)
     {
         EntityUid? target = null;
         var best = float.MaxValue;
         var coords = _transform.GetMapCoordinates(user);
+        var lookupRange = GetAttackLookupRange(shape, range);
 
-        foreach (var other in _lookup.GetEntitiesInRange<DamageableComponent>(coords, ClashRange))
+        foreach (var other in _lookup.GetEntitiesInRange<DamageableComponent>(coords, lookupRange))
         {
             if (other.Owner == user || other.Owner == weapon || _mobState.IsDead(other.Owner))
                 continue;
@@ -239,7 +264,7 @@ public sealed partial class ClashSystem
             if (ShouldProtectAlly(user, other.Owner))
                 continue;
 
-            if (!InFrontalCone(user, facing, other.Owner, out var dist) || dist >= best)
+            if (!InAttackArea(user, facing, other.Owner, shape, range, angle, out var dist) || dist >= best)
                 continue;
 
             best = dist;
@@ -265,9 +290,9 @@ public sealed partial class ClashSystem
         if (!TryComp<MeleeWeaponComponent>(swing.Weapon, out var melee))
             return;
 
-        SwingTowards(user, swing.Weapon, melee, swing.Direction);
+        SwingTowards(user, swing.Weapon, melee, swing.Direction, range: swing.AttackRange);
 
-        var target = FindHitTarget(user, swing.Weapon, swing.Direction);
+        var target = FindHitTarget(user, swing.Weapon, swing.Direction, swing.AttackShape, swing.AttackRange, swing.AttackAngle);
         if (target == null)
         {
             _popup.PopupEntity(Loc.GetString("limbus-clash-miss"), user, user);

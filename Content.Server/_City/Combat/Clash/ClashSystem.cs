@@ -97,26 +97,29 @@ public sealed partial class ClashSystem : SharedClashSystem
         }
 
         var direction = _transform.GetWorldRotation(user);
+        var stats = _stances.GetEffectiveStats(weapon.Owner, weapon.Comp);
 
-        if (TryFindActiveClashTarget(user, direction, out var clashTarget))
+        if (TryFindActiveClashTarget(user, direction, stats.AttackShape, stats.AttackRange, stats.AttackAngle, out var clashTarget))
         {
             TryJoinClash(user, weapon, clashTarget.Value);
             return;
         }
 
-        if (TryFindOpposingSwing(user, direction, out var defender))
+        if (TryFindOpposingSwing(user, direction, stats.AttackShape, stats.AttackRange, stats.AttackAngle, out var defender))
         {
             StartClash(user, weapon, defender.Value);
             return;
         }
 
-        var stats = _stances.GetEffectiveStats(weapon.Owner, weapon.Comp);
         var swing = EnsureComp<ActiveSwingComponent>(user);
         swing.Weapon = weapon;
         swing.StartTime = _timing.CurTime;
         swing.EndTime = _timing.CurTime + stats.WindupDuration;
         swing.Direction = direction;
         swing.Clashed = false;
+        swing.AttackShape = stats.AttackShape;
+        swing.AttackRange = stats.AttackRange;
+        swing.AttackAngle = stats.AttackAngle;
         Dirty(user, swing);
         _sanity.MarkInCombat(user);
 

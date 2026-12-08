@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Actions;
 using Content.Shared.Damage;
@@ -455,6 +456,52 @@ public abstract partial class SharedClashSystem : EntitySystem
 
         baseDamage = basePower > 0 ? maxDamage * ((float) basePower / maxTotal) : new DamageSpecifier();
         perCoinDamage = coinPower > 0 ? maxDamage * ((float) coinPower / maxTotal) : new DamageSpecifier();
+    }
+
+    public static float GetAttackLookupRange(ClashAttackShape shape, float range)
+    {
+        if (range <= 0f)
+            return 0f;
+
+        // A forward square of side `range` has corners at distance sqrt(1.25) * range.
+        return shape == ClashAttackShape.Square ? range * 1.12f : range;
+    }
+
+    public static bool IsPointInAttackArea(
+        Vector2 origin,
+        Angle facing,
+        Vector2 target,
+        ClashAttackShape shape,
+        float range,
+        Angle angle,
+        out float distance)
+    {
+        var delta = target - origin;
+        distance = delta.Length();
+
+        if (range <= 0f)
+            return false;
+
+        if (shape == ClashAttackShape.Square)
+        {
+            if (distance < 0.01f)
+                return true;
+
+            var forward = facing.ToWorldVec();
+            var right = new Vector2(-forward.Y, forward.X);
+            var forwardDist = Vector2.Dot(delta, forward);
+            var sideDist = Math.Abs(Vector2.Dot(delta, right));
+            return forwardDist >= 0f && forwardDist <= range && sideDist <= range * 0.5f;
+        }
+
+        if (distance > range)
+            return false;
+
+        if (distance < 0.01f)
+            return true;
+
+        var diff = Angle.ShortestDistance(facing, delta.ToWorldAngle());
+        return Math.Abs(diff.Theta) <= angle.Theta / 2;
     }
 
     #endregion

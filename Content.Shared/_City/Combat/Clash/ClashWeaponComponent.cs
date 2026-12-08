@@ -22,6 +22,15 @@ public enum SinAffinity : byte
 }
 
 /// <summary>
+/// Geometric shape of a clash weapon's attack/telegraph area.
+/// </summary>
+public enum ClashAttackShape : byte
+{
+    Cone,
+    Square,
+}
+
+/// <summary>
 /// Marks a melee weapon as using the real-time clash system instead of instant melee hits.
 /// Clash Power = BasePower + (number of heads among CoinCount flips) * CoinPower.
 /// </summary>
@@ -79,4 +88,23 @@ public sealed partial class ClashWeaponComponent : Component
     /// </summary>
     [DataField]
     public bool ImmediateStatusEffects;
+
+    /// <summary>
+    /// Shape of the attack area for this weapon (overridden per-stance by <see cref="ClashStance.AttackShape"/>).
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public ClashAttackShape AttackShape = ClashAttackShape.Cone;
+
+    /// <summary>
+    /// Reach of the attack area in tiles (overridden per-stance by <see cref="ClashStance.AttackRange"/>).
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public float AttackRange = SharedClashSystem.ClashRange;
+
+    /// <summary>
+    /// Full angular width of the cone when <see cref="AttackShape"/> is <see cref="ClashAttackShape.Cone"/>
+    /// (overridden per-stance by <see cref="ClashStance.AttackAngle"/>).
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public Angle AttackAngle = SharedClashSystem.ClashArc;
 }

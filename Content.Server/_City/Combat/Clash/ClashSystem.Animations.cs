@@ -188,7 +188,7 @@ public sealed partial class ClashSystem
     /// Vanilla never plays it for clash weapons because their <see cref="Content.Shared.Weapons.Melee.Events.AttemptMeleeEvent"/>
     /// is cancelled, so the server sends it to every client, including the swinger.
     /// </summary>
-    private void SwingTowards(EntityUid user, EntityUid weapon, MeleeWeaponComponent melee, Angle direction, bool flip = false)
+    private void SwingTowards(EntityUid user, EntityUid weapon, MeleeWeaponComponent melee, Angle direction, bool flip = false, float range = ClashRange)
     {
         if (!TryComp(user, out TransformComponent? xform))
             return;
@@ -196,7 +196,8 @@ public sealed partial class ClashSystem
         // Same conversion as SharedMeleeWeaponSystem.DoLungeAnimation: world point -> user-local lunge offset,
         // drawn just short of the reach so it doesn't look like it connects when it doesn't.
         const float bufferLength = 0.2f;
-        var worldTarget = _transform.GetWorldPosition(xform) + direction.ToWorldVec() * (ClashRange - bufferLength);
+        var lungeDistance = Math.Max(0.05f, range - bufferLength);
+        var worldTarget = _transform.GetWorldPosition(xform) + direction.ToWorldVec() * lungeDistance;
         var localPos = Vector2.Transform(worldTarget, _transform.GetInvWorldMatrix(xform));
         localPos = xform.LocalRotation.RotateVec(localPos);
 

@@ -39,4 +39,22 @@ public sealed partial class ActiveSwingComponent : Component
     /// </summary>
     [DataField, AutoNetworkedField]
     public bool Clashed;
+
+    /// <summary>
+    /// Shape of the attack area for this swing.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public ClashAttackShape AttackShape = ClashAttackShape.Cone;
+
+    /// <summary>
+    /// Reach of the attack area in tiles.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public float AttackRange = SharedClashSystem.ClashRange;
+
+    /// <summary>
+    /// Full angular width of the cone when <see cref="AttackShape"/> is <see cref="ClashAttackShape.Cone"/>.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public Angle AttackAngle = SharedClashSystem.ClashArc;
 }

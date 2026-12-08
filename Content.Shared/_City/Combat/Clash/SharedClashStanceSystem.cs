@@ -131,7 +131,10 @@ public sealed partial class SharedClashStanceSystem : EntitySystem
                 StanceCount: stancesComp.Stances.Count,
                 Assist: stance.Assist ?? weaponComp.Assist,
                 CoinStatusEffects: stance.CoinStatusEffects ?? weaponComp.CoinStatusEffects,
-                ImmediateStatusEffects: stance.ImmediateStatusEffects ?? weaponComp.ImmediateStatusEffects);
+                ImmediateStatusEffects: stance.ImmediateStatusEffects ?? weaponComp.ImmediateStatusEffects,
+                AttackShape: stance.AttackShape ?? weaponComp.AttackShape,
+                AttackRange: stance.AttackRange ?? weaponComp.AttackRange,
+                AttackAngle: stance.AttackAngle ?? weaponComp.AttackAngle);
         }
 
         return new EffectiveClashStats(
@@ -147,7 +150,10 @@ public sealed partial class SharedClashStanceSystem : EntitySystem
             StanceCount: 0,
             Assist: weaponComp.Assist,
             CoinStatusEffects: weaponComp.CoinStatusEffects,
-            ImmediateStatusEffects: weaponComp.ImmediateStatusEffects);
+            ImmediateStatusEffects: weaponComp.ImmediateStatusEffects,
+            AttackShape: weaponComp.AttackShape,
+            AttackRange: weaponComp.AttackRange,
+            AttackAngle: weaponComp.AttackAngle);
     }
 
     private void OnExamined(Entity<ClashWeaponComponent> ent, ref ExaminedEvent args)

@@ -99,6 +99,24 @@ public sealed partial class ClashStance
     /// </summary>
     [DataField]
     public bool? ImmediateStatusEffects;
+
+    /// <summary>
+    /// Optional override for <see cref="ClashWeaponComponent.AttackShape"/>.
+    /// </summary>
+    [DataField]
+    public ClashAttackShape? AttackShape;
+
+    /// <summary>
+    /// Optional override for <see cref="ClashWeaponComponent.AttackRange"/>.
+    /// </summary>
+    [DataField]
+    public float? AttackRange;
+
+    /// <summary>
+    /// Optional override for <see cref="ClashWeaponComponent.AttackAngle"/>.
+    /// </summary>
+    [DataField]
+    public Angle? AttackAngle;
 }
 
 /// <summary>
@@ -118,7 +136,10 @@ public readonly record struct EffectiveClashStats(
     int StanceCount,
     ClashAssistStats Assist,
     Dictionary<int, List<CityStatusEffectSpec>> CoinStatusEffects,
-    bool ImmediateStatusEffects = false);
+    bool ImmediateStatusEffects = false,
+    ClashAttackShape AttackShape = ClashAttackShape.Cone,
+    float AttackRange = SharedClashSystem.ClashRange,
+    Angle AttackAngle = default);
 
 /// <summary>
 /// Adds switchable fighting stances to a <see cref="ClashWeaponComponent"/> entity.
