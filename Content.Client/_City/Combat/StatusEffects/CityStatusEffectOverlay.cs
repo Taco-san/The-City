@@ -26,9 +26,9 @@ public sealed partial class CityStatusEffectOverlay : Overlay
     private readonly Font _countFont;
 
     // Screen-space offset from entity center in world pixels (32 world px = 1 tile),
-    // so it stays under the feet in all camera/grid orientations.
-    private const float WorldFootOffsetX = -8f;
-    private const float WorldFootOffsetY = 15f;
+    // so rows stay centered under the feet in all camera/grid orientations.
+    private const float WorldFootOffsetX = 0f;
+    private const float WorldFootOffsetY = 17f;
 
     // Sizes in world pixels (32 world px = 1 tile), scaled by camera zoom so size stays locked to the sprite.
     private const float WorldIconSize = 8f;
@@ -127,12 +127,15 @@ public sealed partial class CityStatusEffectOverlay : Overlay
         var fontScale = FontWorldScale * worldScale;
         var shadowOffset = Math.Max(1f, 0.35f * worldScale);
 
-        for (var i = 0; i < _visible.Count; i++)
+        var total = _visible.Count;
+        for (var i = 0; i < total; i++)
         {
             var row = i / MaxPerRow;
             var col = i % MaxPerRow;
+            var rowCount = Math.Min(MaxPerRow, total - row * MaxPerRow);
+            var rowWidth = (rowCount - 1) * iconSpacing + iconSize;
 
-            var x = anchor.X + col * iconSpacing;
+            var x = anchor.X - rowWidth / 2f + col * iconSpacing;
             var y = anchor.Y + row * rowSpacing;
             var topLeft = new Vector2(x, y);
 

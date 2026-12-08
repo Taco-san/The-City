@@ -56,11 +56,11 @@
         1:
         - effect: CityStatusEffectSinking
           amount: 2
-          count: 1
+          count: 3
         2:
         - effect: CityStatusEffectSinking
           amount: 2
-          count: 1
+          count: 3
     - name: city-stance-zwei-sweep
       coinPower: 3
       coinCount: 3
@@ -75,12 +75,12 @@
         1:
         - effect: CityStatusEffectRupture
           amount: 2
-          count: 1
+          count: 4
         2:
         - effect: CityStatusEffectRupture
           amount: 2
-          count: 1
+          count: 4
         3:
         - effect: CityStatusEffectRupture
           amount: 2
-          count: 1
+          count: 4
