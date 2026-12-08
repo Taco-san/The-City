@@ -12,6 +12,7 @@ All combat status effects in The-City are built on top of SS14's `StatusEffectNe
 
 ## Clash Status Effects
 
+- **Burn (`CityStatusEffectBurn`)**: On a clash loss, deals Heat HP damage equal to `Amount` once for the lost clash (not per coin, when `Count > 0`) and consumes `1` Count.
 - **Bleed (`CityStatusEffectBleed`)**: Registered and open/placeholder for future implementation.
 - **Rupture (`CityStatusEffectRupture`)**: On a clash loss, each hit taken deals bonus HP damage equal to `Amount` (when `Count > 0`) and consumes `1` Count.
 - **Sinking (`CityStatusEffectSinking`)**: On a clash loss, each hit taken deals Sanity (SP) damage equal to `Amount` via `SanitySystem` (when `Count > 0`) and consumes `1` Count.

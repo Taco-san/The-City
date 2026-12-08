@@ -1,0 +1,14 @@
+# Admin-spawnable / test NPC mobs belonging to Liu Association.
+
+- type: entity
+  parent: MobHuman
+  id: CityMobLiuFixer
+  name: Liu Fixer
+  suffix: City, Liu
+  components:
+  - type: Loadout
+    prototypes:
+    - CityLiuFixerGear
+  - type: CityFactionMember
+    faction: CityFactionLiu
+    rank: city-liu-rank-fixer

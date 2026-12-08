@@ -14,6 +14,15 @@ public readonly record struct CityStatusEffectClashHitEvent(
     bool IsClashLoss);
 
 /// <summary>
+/// Raised once on each active <see cref="CityStatusEffectComponent"/> entity on <see cref="Target"/>
+/// when <see cref="Target"/> loses a clash (once per lost clash, not per coin).
+/// </summary>
+[ByRefEvent]
+public readonly record struct CityStatusEffectClashLossEvent(
+    EntityUid Target,
+    EntityUid Winner);
+
+/// <summary>
 /// Optional Amount/Count override for a heads or tails coin roll.
 /// </summary>
 [DataDefinition, Serializable, NetSerializable]

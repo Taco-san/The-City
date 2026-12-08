@@ -380,6 +380,19 @@ public sealed partial class ClashSystem : SharedClashSystem
         if (opponentRoll != null)
             RemComp<ClashRollComponent>(opponent);
 
+        if (!TerminatingOrDeleted(self) &&
+            !TerminatingOrDeleted(opponent) &&
+            opponentRoll != null &&
+            roll.Rounds.Count > 0 &&
+            opponentRoll.Rounds.Count > 0 &&
+            roll.FinalOutcome != ClashOutcome.Tie)
+        {
+            var (clashWinner, clashLoser) = roll.FinalOutcome == ClashOutcome.Win
+                ? (self, opponent)
+                : (opponent, self);
+            _cityStatusEffects.RaiseStatusEffectClashLoss(clashLoser, clashWinner);
+        }
+
         _cityStatusEffects.PromotePendingStatusEffects(self);
         _cityStatusEffects.PromotePendingStatusEffects(opponent);
 

@@ -311,6 +311,7 @@ public sealed partial class ClashSystem
 
         var damage = _melee.GetDamage(swing.Weapon, user, melee);
         _damageable.TryChangeDamage(target.Value, damage, origin: user);
+        _cityStatusEffects.RaiseStatusEffectClashHit(target.Value, user, isClashLoss: true);
 
         _audio.PlayPvs(melee.HitSound ?? melee.SwingSound, target.Value);
         _popup.PopupEntity(Loc.GetString("limbus-clash-strike-lands"), target.Value, PopupType.MediumCaution);

@@ -1,0 +1,86 @@
+# Liu Association gear, ID/PDA, headset, and clothing.
+# Placeholder sprites inherit vanilla items; swap Sprite/Clothing paths when custom .rsi art is ready.
+
+- type: entity
+  parent: IDCardStandard
+  id: CityLiuIDCard
+  name: Liu Fixer ID card
+  components:
+  - type: Sprite
+    layers:
+    - state: default
+    - state: stripe_top
+      color: "#C43B2B"
+    - state: stripe_bottom
+      color: "#7A1F16"
+    - sprite: _City/Interface/Factions/liu.rsi
+      offset: -0.09375, 0.0625
+      state: liu_fixer
+  - type: Item
+    heldPrefix: red
+  - type: PresetIdCard
+    job: CityLiuFixer
+  - type: CityFactionBadge
+    faction: CityFactionLiu
+    rank: city-liu-rank-fixer
+    priority: 10
+
+- type: entity
+  parent: BasePDA
+  id: CityLiuFixerPDA
+  name: Liu Fixer PDA
+  description: A crimson-trimmed PDA issued to Liu Association Fixers.
+  components:
+  - type: Pda
+    id: CityLiuIDCard
+  - type: PdaBorderColor
+    borderColor: "#A62B1F"
+
+- type: entity
+  parent: EncryptionKey
+  id: CityEncryptionKeyLiu
+  name: Liu encryption key
+  description: An encryption key tuned to the Liu Association radio channel.
+  components:
+  - type: EncryptionKey
+    channels:
+    - CityLiu
+    defaultChannel: CityLiu
+  - type: Sprite
+    layers:
+    - state: crypt_red
+    - state: sec_label
+
+- type: entity
+  parent: ClothingHeadset
+  id: CityClothingHeadsetLiu
+  name: Liu headset
+  description: A field headset used by Liu Association Fixers.
+  components:
+  - type: ContainerFill
+    containers:
+      key_slots:
+      - CityEncryptionKeyLiu
+      - EncryptionKeyCommon
+  - type: Sprite
+    sprite: Clothing/Ears/Headsets/security.rsi
+  - type: Clothing
+    sprite: Clothing/Ears/Headsets/security.rsi
+
+# Swap Sprite and Clothing sprite paths here when custom Liu uniform .rsi art is added.
+- type: entity
+  parent: ClothingUniformJumpsuitLawyerRed
+  id: CityClothingUniformLiuFixer
+  name: Liu Fixer uniform
+  description: A crimson formal uniform worn by Liu Association Fixers beneath their coat.
+
+# Swap Sprite and Clothing sprite paths here when custom Liu coat .rsi art is added.
+- type: entity
+  parent: ClothingOuterCoatHoSTrench
+  id: CityClothingOuterLiuCoat
+  name: Liu Fixer coat
+  description: A long red-and-black martial coat worn by Liu Association Fixers in combat.
+  components:
+  - type: CityFactionBadge
+    faction: CityFactionLiu
+    priority: 0

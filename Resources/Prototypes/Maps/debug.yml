@@ -29,6 +29,7 @@
             # City-Start
             # Captain: [ -1, -1 ]
             CityZweiFixer: [ -1, -1 ]
+            CityLiuFixer: [ -1, -1 ]
             # City-End
 
 - type: gameMap

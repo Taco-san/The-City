@@ -1,0 +1,42 @@
+# Liu Association playable jobs, starting gear, and job spawn points.
+
+- type: job
+  id: CityLiuFixer
+  name: city-job-name-liu-fixer
+  description: city-job-description-liu-fixer
+  playTimeTracker: CityJobLiuFixer
+  startingGear: CityLiuFixerGear
+  icon: "CityJobIconLiuFixer"
+  supervisors: city-job-supervisors-liu
+  access:
+  - CityLiu
+  - Maintenance
+  special:
+  - !type:CityFactionSpecial
+    faction: CityFactionLiu
+    rank: city-liu-rank-fixer
+
+- type: startingGear
+  id: CityLiuFixerGear
+  equipment:
+    jumpsuit: CityClothingUniformLiuFixer
+    outerClothing: CityClothingOuterLiuCoat
+    shoes: ClothingShoesBootsJack
+    gloves: ClothingHandsGlovesCombat
+    back: ClothingBackpack
+    ears: CityClothingHeadsetLiu
+    id: CityLiuFixerPDA
+  inhand:
+  - CityWeaponLiuGauntlets
+
+- type: entity
+  id: CitySpawnPointLiuFixer
+  parent: SpawnPointJobBase
+  name: liu fixer
+  components:
+  - type: SpawnPoint
+    job_id: CityLiuFixer
+  - type: Sprite
+    layers:
+    - state: green
+    - state: security_officer

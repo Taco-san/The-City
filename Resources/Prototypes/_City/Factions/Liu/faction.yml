@@ -1,0 +1,69 @@
+# Liu Association faction definition.
+
+- type: cityFaction
+  id: CityFactionLiu
+  name: city-faction-liu-name
+  description: city-faction-liu-description
+  color: "#C43B2B"
+  department: CityLiu
+  npcFaction: CityLiu
+  radioChannel: CityLiu
+  statusIcon: CityFactionIconLiu
+  publicIcon: true
+
+- type: department
+  id: CityLiu
+  name: city-department-liu
+  description: city-department-liu-description
+  color: "#C43B2B"
+  weight: 50
+  roles:
+  - CityLiuFixer
+
+- type: npcFaction
+  id: CityLiu
+  hostile:
+  - CityRat
+  - CityGrade9Fixer
+  - SimpleHostile
+  - AllHostile
+  - Xeno
+  - Zombie
+  - Dragon
+
+- type: accessLevel
+  id: CityLiu
+  name: city-access-liu
+
+- type: accessGroup
+  id: CityLiu
+  tags:
+  - CityLiu
+
+- type: radioChannel
+  id: CityLiu
+  name: city-radio-liu
+  keycode: 'l'
+  frequency: 210.2
+  color: "#E05A47"
+  longRange: true
+
+- type: statusIcon
+  id: CityFactionIconLiu
+  priority: 5
+  locationPreference: Left
+  isShaded: true
+  icon:
+    sprite: /Textures/_City/Interface/Factions/liu.rsi
+    state: liu_fixer
+
+- type: jobIcon
+  parent: JobIcon
+  id: CityJobIconLiuFixer
+  icon:
+    sprite: /Textures/_City/Interface/Factions/liu.rsi
+    state: liu_fixer
+  jobName: city-job-name-liu-fixer
+
+- type: playTimeTracker
+  id: CityJobLiuFixer

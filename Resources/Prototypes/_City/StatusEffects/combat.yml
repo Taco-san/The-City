@@ -8,6 +8,20 @@
 
 - type: entity
   parent: CityStatusEffectBase
+  id: CityStatusEffectBurn
+  name: burn
+  components:
+  - type: CityStatusEffect
+    icon:
+      sprite: _City/Interface/StatusEffects/burn.rsi
+      state: icon
+    pendingIcon:
+      sprite: _City/Interface/StatusEffects/burn.rsi
+      state: pending
+  - type: CityBurnStatusEffect
+
+- type: entity
+  parent: CityStatusEffectBase
   id: CityStatusEffectBleed
   name: bleed
   components:

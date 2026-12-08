@@ -19271,6 +19271,13 @@ entities:
     - type: Transform
       parent: 1
       pos: 32.5,18.5
+- proto: CitySpawnPointLiuFixer
+  entities:
+  - uid: 3692
+    components:
+    - type: Transform
+      parent: 1
+      pos: 34.5,18.5
 # City-End
 - proto: SpawnPointLatejoin
   entities:

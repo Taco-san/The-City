@@ -1,0 +1,100 @@
+# Liu Association signature gauntlets.
+# Placeholder sprites use vanilla knuckleduster.rsi; swap Sprite/Item paths when custom .rsi art is ready.
+
+- type: entity
+  name: Liu gauntlets
+  parent: BaseItem
+  id: CityWeaponLiuGauntlets
+  description: Reinforced martial gauntlets issued to Liu Association Fixers, channeling blazing strikes and coordinated follow-ups.
+  components:
+  - type: Sprite
+    sprite: Clothing/Hands/Gloves/KnuckleDusters/knuckleduster.rsi
+    state: knuckleduster
+  - type: Item
+    size: Small
+    sprite: Clothing/Hands/Gloves/KnuckleDusters/knuckleduster.rsi
+  - type: MeleeWeapon
+    attackRate: 1.0
+    damage:
+      types:
+        Blunt: 16
+    soundHit:
+      collection: Punch
+    animation: WeaponArcFist
+  - type: DisarmMalus
+  - type: ClashWeapon
+    basePower: 4
+    coinPower: 3
+    coinCount: 3
+    maxDamage:
+      types:
+        Blunt: 15
+    windupDuration: 0.45
+    sinAffinity: Wrath
+    clashDamageType: Blunt
+    assist:
+      basePower: 2
+      coinPower: 1
+    coinStatusEffects:
+      1:
+      - effect: CityStatusEffectBurn
+        amount: 2
+        count: 2
+      2:
+      - effect: CityStatusEffectBurn
+        amount: 2
+        count: 2
+      3:
+      - effect: CityStatusEffectBurn
+        amount: 2
+        count: 2
+  - type: ClashStances
+    stances:
+    - name: city-stance-liu-flurry
+      attackShape: Square
+      attackRange: 0.6
+      coinPower: 3
+      coinCount: 3
+      maxDamage:
+        types:
+          Blunt: 14
+      clashDamageType: Blunt
+      windupDuration: 0.45
+      assist:
+        basePower: 2
+        coinPower: 1
+      coinStatusEffects:
+        1:
+        - effect: CityStatusEffectBurn
+          amount: 2
+          count: 2
+        2:
+        - effect: CityStatusEffectBurn
+          amount: 2
+          count: 2
+        3:
+        - effect: CityStatusEffectBurn
+          amount: 2
+          count: 2
+    - name: city-stance-liu-iron-palm
+      attackShape: Cone
+      attackRange: 1
+      attackAngle: 75
+      coinPower: 4
+      coinCount: 2
+      maxDamage:
+        types:
+          Blunt: 17
+      clashDamageType: Blunt
+      windupDuration: 0.5
+      assist:
+        basePower: 2
+      coinStatusEffects:
+        1:
+        - effect: CityStatusEffectBurn
+          amount: 3
+          count: 3
+        2:
+        - effect: CityStatusEffectBurn
+          amount: 3
+          count: 3

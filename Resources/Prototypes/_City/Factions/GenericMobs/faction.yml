@@ -15,6 +15,7 @@
   hostile:
   - CityGrade9Fixer
   - CityZwei
+  - CityLiu
   - NanoTrasen
   - Passive
   - SimpleNeutral
@@ -49,6 +50,7 @@
   hostile:
   - CityRat
   - CityZwei
+  - CityLiu
   - NanoTrasen
   - Passive
   - SimpleNeutral

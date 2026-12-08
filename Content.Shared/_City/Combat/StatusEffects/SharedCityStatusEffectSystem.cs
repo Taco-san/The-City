@@ -243,6 +243,28 @@ public sealed partial class SharedCityStatusEffectSystem : EntitySystem
         }
     }
 
+    /// <summary>
+    /// Dispatches <see cref="CityStatusEffectClashLossEvent"/> on the server to only the status effects
+    /// currently active on <paramref name="target"/> when <paramref name="target"/> loses a clash.
+    /// </summary>
+    public void RaiseStatusEffectClashLoss(EntityUid target, EntityUid winner)
+    {
+        if (_net.IsClient)
+            return;
+
+        if (!HasComp<StatusEffectContainerComponent>(target))
+            return;
+
+        if (!_statusEffects.TryEffectsWithComp<CityStatusEffectComponent>(target, out var effects))
+            return;
+
+        var ev = new CityStatusEffectClashLossEvent(target, winner);
+        foreach (var effect in effects)
+        {
+            RaiseLocalEvent(effect.Owner, ref ev);
+        }
+    }
+
     private void RemoveStatusEffectEntity(EntityUid effectEntity)
     {
         if (TryComp<StatusEffectComponent>(effectEntity, out var statusComp) &&
