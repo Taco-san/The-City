@@ -140,21 +140,38 @@ public sealed partial class ClashSystem
             ? winnerRoll.DamageBase + winnerRoll.DamagePerCoin * (float) headsSoFar
             : winnerRoll.DamageBase;
 
+        ApplyCoinStatusEffects(winnerRoll, loser, coinIndex, isHeads, immediateOnly: true);
+
         ApplyDamageStrike(winner, winnerRoll, loser, strikeDamage, DamageCoinHitKick);
         ApplyOutnumberedCounterDamage(winner, winnerRoll, loser, strikeDamage, DamageCoinHitKick, flip);
 
-        ApplyCoinStatusEffects(winnerRoll, loser, coinIndex, isHeads);
+        ApplyCoinStatusEffects(winnerRoll, loser, coinIndex, isHeads, immediateOnly: false);
     }
 
-    private void ApplyCoinStatusEffects(ClashRollComponent winnerRoll, EntityUid loser, int coinIndex, bool isHeads)
+    private void ApplyCoinStatusEffects(
+        ClashRollComponent winnerRoll,
+        EntityUid loser,
+        int coinIndex,
+        bool isHeads,
+        bool immediateOnly)
     {
         if (!winnerRoll.PrimaryStats.CoinStatusEffects.TryGetValue(coinIndex + 1, out var coinEffects))
             return;
 
+        var weaponImmediate = winnerRoll.PrimaryStats.ImmediateStatusEffects;
         foreach (var spec in coinEffects)
         {
+            var isImmediate = weaponImmediate || spec.Immediate;
+            if (isImmediate != immediateOnly)
+                continue;
+
             var (amount, count) = spec.ResolveForCoin(isHeads);
-            _cityStatusEffects.TryApplyStatusEffect(loser, spec.Effect, amount, count);
+            _cityStatusEffects.TryApplyStatusEffect(
+                loser,
+                spec.Effect,
+                amount,
+                count,
+                pending: !isImmediate);
         }
     }
 

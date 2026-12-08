@@ -7,10 +7,10 @@ namespace Content.Server._City.Combat.StatusEffects;
 /// Handles the Sinking status effect: on a clash loss, each hit taken deals Sanity (SP) damage
 /// equal to Amount (if Count > 0) and removes 1 Count.
 /// </summary>
-public sealed class CitySinkingStatusEffectSystem : EntitySystem
+public sealed partial class CitySinkingStatusEffectSystem : EntitySystem
 {
-    [Dependency] private readonly SanitySystem _sanity = default!;
-    [Dependency] private readonly SharedCityStatusEffectSystem _cityStatusEffects = default!;
+    [Dependency] private SanitySystem _sanity = default!;
+    [Dependency] private SharedCityStatusEffectSystem _cityStatusEffects = default!;
 
     public override void Initialize()
     {

@@ -55,6 +55,12 @@ public sealed partial class CityStatusEffectSpec
     [DataField]
     public CityStatusEffectCoinOverride? OnTails;
 
+    /// <summary>
+    /// If true, this status effect can trigger during the same clash instead of waiting for the next clash loss.
+    /// </summary>
+    [DataField]
+    public bool Immediate;
+
     public (int Amount, int Count) ResolveForCoin(bool isHeads)
     {
         var coinOverride = isHeads ? OnHeads : OnTails;

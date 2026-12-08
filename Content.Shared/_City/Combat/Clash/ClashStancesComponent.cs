@@ -93,6 +93,12 @@ public sealed partial class ClashStance
     /// </summary>
     [DataField]
     public Dictionary<int, List<CityStatusEffectSpec>>? CoinStatusEffects;
+
+    /// <summary>
+    /// Optional override for <see cref="ClashWeaponComponent.ImmediateStatusEffects"/>.
+    /// </summary>
+    [DataField]
+    public bool? ImmediateStatusEffects;
 }
 
 /// <summary>
@@ -111,7 +117,8 @@ public readonly record struct EffectiveClashStats(
     int ActiveStanceIndex,
     int StanceCount,
     ClashAssistStats Assist,
-    Dictionary<int, List<CityStatusEffectSpec>> CoinStatusEffects);
+    Dictionary<int, List<CityStatusEffectSpec>> CoinStatusEffects,
+    bool ImmediateStatusEffects = false);
 
 /// <summary>
 /// Adds switchable fighting stances to a <see cref="ClashWeaponComponent"/> entity.

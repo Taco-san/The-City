@@ -10,11 +10,11 @@ namespace Content.Server._City.Combat.StatusEffects;
 /// Handles the Rupture status effect: on a clash loss, each hit taken deals bonus HP damage
 /// equal to Amount (if Count > 0) and removes 1 Count.
 /// </summary>
-public sealed class CityRuptureStatusEffectSystem : EntitySystem
+public sealed partial class CityRuptureStatusEffectSystem : EntitySystem
 {
-    [Dependency] private readonly DamageableSystem _damageable = default!;
-    [Dependency] private readonly IPrototypeManager _proto = default!;
-    [Dependency] private readonly SharedCityStatusEffectSystem _cityStatusEffects = default!;
+    [Dependency] private DamageableSystem _damageable = default!;
+    [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private SharedCityStatusEffectSystem _cityStatusEffects = default!;
 
     public override void Initialize()
     {

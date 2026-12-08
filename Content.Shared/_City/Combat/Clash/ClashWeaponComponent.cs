@@ -72,4 +72,11 @@ public sealed partial class ClashWeaponComponent : Component
     /// </summary>
     [DataField]
     public Dictionary<int, List<CityStatusEffectSpec>> CoinStatusEffects = new();
+
+    /// <summary>
+    /// If true, status effects inflicted by this weapon can trigger immediately during the same clash
+    /// instead of waiting for the next clash loss.
+    /// </summary>
+    [DataField]
+    public bool ImmediateStatusEffects;
 }

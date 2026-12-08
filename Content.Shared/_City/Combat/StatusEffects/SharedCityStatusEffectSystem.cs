@@ -9,25 +9,26 @@ namespace Content.Shared._City.Combat.StatusEffects;
 /// Central system for managing _City status effects' Amount and Count.
 /// Automatically removes any status effect when its Count reaches 0, and defaults to a 1-minute expiration.
 /// </summary>
-public sealed class SharedCityStatusEffectSystem : EntitySystem
+public sealed partial class SharedCityStatusEffectSystem : EntitySystem
 {
-    [Dependency] private readonly INetManager _net = default!;
-    [Dependency] private readonly StatusEffectsSystem _statusEffects = default!;
+    [Dependency] private INetManager _net = default!;
+    [Dependency] private StatusEffectsSystem _statusEffects = default!;
 
     public static readonly TimeSpan DefaultDuration = TimeSpan.FromMinutes(1);
 
     /// <summary>
     /// Applies or stacks <paramref name="amount"/> and <paramref name="count"/> onto <paramref name="target"/>
     /// and refreshes the status effect's duration (defaults to 1 minute).
-    /// If the effect is not yet present and <paramref name="count"/> &lt;= 0, does nothing.
-    /// If stacking causes Count to reach 0 or below, the effect is removed completely.
+    /// When <paramref name="pending"/> is true, stacks are queued in PendingAmount/PendingCount
+    /// until <see cref="PromotePendingStatusEffects"/> is called at the end of the clash.
     /// </summary>
     public bool TryApplyStatusEffect(
         EntityUid target,
         EntProtoId effectProto,
         int amount,
         int count,
-        TimeSpan? duration = null)
+        TimeSpan? duration = null,
+        bool pending = false)
     {
         if (string.IsNullOrWhiteSpace(effectProto.Id) || (amount <= 0 && count <= 0))
             return false;
@@ -39,14 +40,25 @@ public sealed class SharedCityStatusEffectSystem : EntitySystem
             if (!TryComp<CityStatusEffectComponent>(existing, out var existingComp))
                 return false;
 
-            existingComp.Amount = Math.Max(0, existingComp.Amount + amount);
-            existingComp.Count = Math.Max(0, existingComp.Count + count);
+            if (pending)
+            {
+                existingComp.PendingAmount = Math.Max(0, existingComp.PendingAmount + amount);
+                existingComp.PendingCount = Math.Max(0, existingComp.PendingCount + count);
+            }
+            else
+            {
+                existingComp.Amount = Math.Max(0, existingComp.Amount + amount);
+                existingComp.Count = Math.Max(0, existingComp.Count + count);
+            }
 
-            if (existingComp.Count <= 0)
+            if (existingComp.Count <= 0 && existingComp.PendingCount <= 0)
             {
                 _statusEffects.TryRemoveStatusEffect(target, effectProto);
                 return false;
             }
+
+            if (existingComp.Count <= 0)
+                existingComp.Amount = 0;
 
             Dirty(existing.Value, existingComp);
             _statusEffects.TrySetStatusEffectDuration(target, effectProto, resolvedDuration);
@@ -65,8 +77,19 @@ public sealed class SharedCityStatusEffectSystem : EntitySystem
             return false;
         }
 
-        createdComp.Amount = Math.Max(0, amount);
-        createdComp.Count = count;
+        if (pending)
+        {
+            createdComp.Amount = 0;
+            createdComp.Count = 0;
+            createdComp.PendingAmount = Math.Max(0, amount);
+            createdComp.PendingCount = count;
+        }
+        else
+        {
+            createdComp.Amount = Math.Max(0, amount);
+            createdComp.Count = count;
+        }
+
         Dirty(created.Value, createdComp);
         return true;
     }
@@ -117,6 +140,14 @@ public sealed class SharedCityStatusEffectSystem : EntitySystem
         comp.Count = Math.Max(0, comp.Count - countToRemove);
         if (comp.Count <= 0)
         {
+            if (comp.PendingCount > 0)
+            {
+                comp.Amount = 0;
+                comp.Count = 0;
+                Dirty(effectEntity, comp);
+                return true;
+            }
+
             RemoveStatusEffectEntity(effectEntity);
             return true;
         }
@@ -153,6 +184,41 @@ public sealed class SharedCityStatusEffectSystem : EntitySystem
         amount = comp.Amount;
         count = comp.Count;
         return true;
+    }
+
+    /// <summary>
+    /// Promotes any pending Amount/Count queued during a clash into active Amount/Count
+    /// so they take effect on the next clash loss.
+    /// </summary>
+    public void PromotePendingStatusEffects(EntityUid target)
+    {
+        if (_net.IsClient || TerminatingOrDeleted(target))
+            return;
+
+        if (!_statusEffects.TryEffectsWithComp<CityStatusEffectComponent>(target, out var effects))
+            return;
+
+        foreach (var effect in effects)
+        {
+            var comp = effect.Comp1;
+            if (comp.PendingAmount <= 0 && comp.PendingCount <= 0)
+                continue;
+
+            comp.Amount = Math.Max(0, comp.Amount + comp.PendingAmount);
+            comp.Count = Math.Max(0, comp.Count + comp.PendingCount);
+            comp.PendingAmount = 0;
+            comp.PendingCount = 0;
+
+            if (comp.Count <= 0)
+            {
+                RemoveStatusEffectEntity(effect.Owner);
+                continue;
+            }
+
+            Dirty(effect.Owner, comp);
+            if (MetaData(effect.Owner).EntityPrototype is { } proto)
+                _statusEffects.TrySetStatusEffectDuration(target, proto.ID, DefaultDuration);
+        }
     }
 
     /// <summary>

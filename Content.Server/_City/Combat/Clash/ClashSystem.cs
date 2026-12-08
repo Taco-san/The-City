@@ -377,6 +377,9 @@ public sealed partial class ClashSystem : SharedClashSystem
         if (opponentRoll != null)
             RemComp<ClashRollComponent>(opponent);
 
+        _cityStatusEffects.PromotePendingStatusEffects(self);
+        _cityStatusEffects.PromotePendingStatusEffects(opponent);
+
         if (TerminatingOrDeleted(self) || TerminatingOrDeleted(opponent) || opponentRoll == null ||
             roll.Rounds.Count == 0 || opponentRoll.Rounds.Count == 0)
             return;

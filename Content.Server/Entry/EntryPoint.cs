@@ -232,9 +232,11 @@ namespace Content.Server.Entry
 
         private static void LoadBuildConfigPresets(IConfigurationManager cfg, IResourceManager res, ISawmill sawmill)
         {
-#if TOOLS
+            // City-Start
+            // #if TOOLS
             Load(CCVars.ConfigPresetDevelopment, "development");
-#endif
+            // #endif
+            // City-End
 #if DEBUG
             Load(CCVars.ConfigPresetDebug, "debug");
 #endif

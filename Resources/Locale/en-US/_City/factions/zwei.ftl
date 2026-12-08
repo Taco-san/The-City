@@ -13,5 +13,5 @@ city-zwei-rank-fixer = Fixer
 city-access-zwei = Zwei Association
 city-radio-zwei = Zwei
 
-city-stance-zwei-guard = Guard Stance
-city-stance-zwei-sweep = Sweep Stance
+city-stance-zwei-guard = Forward Pressuring
+city-stance-zwei-sweep = Sustained Sweeping

@@ -130,7 +130,8 @@ public sealed partial class SharedClashStanceSystem : EntitySystem
                 ActiveStanceIndex: index,
                 StanceCount: stancesComp.Stances.Count,
                 Assist: stance.Assist ?? weaponComp.Assist,
-                CoinStatusEffects: stance.CoinStatusEffects ?? weaponComp.CoinStatusEffects);
+                CoinStatusEffects: stance.CoinStatusEffects ?? weaponComp.CoinStatusEffects,
+                ImmediateStatusEffects: stance.ImmediateStatusEffects ?? weaponComp.ImmediateStatusEffects);
         }
 
         return new EffectiveClashStats(
@@ -145,7 +146,8 @@ public sealed partial class SharedClashStanceSystem : EntitySystem
             ActiveStanceIndex: 0,
             StanceCount: 0,
             Assist: weaponComp.Assist,
-            CoinStatusEffects: weaponComp.CoinStatusEffects);
+            CoinStatusEffects: weaponComp.CoinStatusEffects,
+            ImmediateStatusEffects: weaponComp.ImmediateStatusEffects);
     }
 
     private void OnExamined(Entity<ClashWeaponComponent> ent, ref ExaminedEvent args)

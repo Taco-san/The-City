@@ -18,6 +18,13 @@
   id: CityStatusEffectRupture
   name: rupture
   components:
+  - type: CityStatusEffect
+    icon:
+      sprite: _City/Interface/StatusEffects/rupture.rsi
+      state: icon
+    pendingIcon:
+      sprite: _City/Interface/StatusEffects/rupture.rsi
+      state: pending
   - type: CityRuptureStatusEffect
 
 - type: entity
@@ -25,4 +32,11 @@
   id: CityStatusEffectSinking
   name: sinking
   components:
+  - type: CityStatusEffect
+    icon:
+      sprite: _City/Interface/StatusEffects/sinking.rsi
+      state: icon
+    pendingIcon:
+      sprite: _City/Interface/StatusEffects/sinking.rsi
+      state: pending
   - type: CitySinkingStatusEffect

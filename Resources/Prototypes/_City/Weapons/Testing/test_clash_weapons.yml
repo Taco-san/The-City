@@ -108,3 +108,46 @@
       clashDamageType: Slash
       assist:
         coinPower: 1
+
+# Test weapon that inflicts Sinking on hit for testing the status effect and overlay.
+- type: entity
+  name: sinking test blade
+  parent: BaseSword
+  id: CityTestSinkingBlade
+  description: A workshop blade tuned to test Sinking infliction and status effect display.
+  components:
+  - type: Sprite
+    sprite: Objects/Weapons/Melee/machete.rsi
+  - type: MeleeWeapon
+    damage:
+      types:
+        Slash: 12
+    soundHit:
+      path: /Audio/Weapons/bladeslice.ogg
+  - type: Item
+    storedSprite:
+      state: storage
+      sprite: Objects/Weapons/Melee/machete.rsi
+    shape:
+    - 0,0,0,2
+  - type: ClashWeapon
+    basePower: 4
+    coinPower: 3
+    coinCount: 2
+    maxDamage:
+      types:
+        Slash: 12
+    windupDuration: 0.45
+    sinAffinity: Gloom
+    clashDamageType: Slash
+    assist:
+      basePower: 1
+    coinStatusEffects:
+      1:
+      - effect: CityStatusEffectSinking
+        amount: 2
+        count: 1
+      2:
+      - effect: CityStatusEffectSinking
+        amount: 3
+        count: 1
