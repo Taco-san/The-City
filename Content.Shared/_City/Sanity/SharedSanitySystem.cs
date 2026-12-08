@@ -1,3 +1,4 @@
+using Content.Shared._City.Combat.Clash;
 using Content.Shared.Alert;
 using Content.Shared.Rejuvenate;
 using Robust.Shared.Timing;
@@ -82,6 +83,18 @@ public abstract partial class SharedSanitySystem : EntitySystem
 
         comp.LastCombatTime = Timing.CurTime;
         Dirty(uid, comp);
+    }
+
+    public bool IsInActiveCombat(EntityUid uid, SanityComponent? comp = null)
+    {
+        if (!Resolve(uid, ref comp, false))
+            return false;
+
+        if (HasComp<ClashRollComponent>(uid) || HasComp<ClashAssistComponent>(uid) || HasComp<ActiveSwingComponent>(uid))
+            return true;
+
+        return comp.LastCombatTime > TimeSpan.Zero &&
+               Timing.CurTime < comp.LastCombatTime + comp.OutOfCombatResetDelay;
     }
 
     public float GetHeadsProbability(EntityUid user, EntityUid opponent)

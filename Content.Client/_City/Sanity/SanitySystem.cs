@@ -12,6 +12,7 @@ namespace Content.Client._City.Sanity;
 /// </summary>
 public sealed partial class SanitySystem : SharedSanitySystem
 {
+    [Dependency] private IOverlayManager _overlay = default!;
     [Dependency] private SpriteSystem _sprite = default!;
 
     private static readonly Color NeutralColor = Color.FromHex("#4a5568");
@@ -24,7 +25,39 @@ public sealed partial class SanitySystem : SharedSanitySystem
     {
         base.Initialize();
 
+        _overlay.AddOverlay(new SanityOverlay());
         SubscribeLocalEvent<SanityAlertSpriteComponent, UpdateAlertSpriteEvent>(OnUpdateAlertSprite);
+    }
+
+    public override void Shutdown()
+    {
+        base.Shutdown();
+        _overlay.RemoveOverlay<SanityOverlay>();
+    }
+
+    /// <summary>
+    /// Computes the display color for a Sanity (SP) value, interpolating from neutral grey
+    /// toward blue for positive sanity and red for negative sanity.
+    /// </summary>
+    public static Color GetSanityColor(
+        int sp,
+        int minSp = SanityComponent.DefaultMinSanity,
+        int maxSp = SanityComponent.DefaultMaxSanity)
+    {
+        var clamped = Math.Clamp(sp, minSp, maxSp);
+        if (clamped > 0)
+        {
+            var ratio = maxSp > 0 ? Math.Clamp((float) clamped / maxSp, 0f, 1f) : 1f;
+            return Color.InterpolateBetween(NeutralColor, PositiveColor, 0.25f + 0.75f * ratio);
+        }
+
+        if (clamped < 0)
+        {
+            var ratio = minSp < 0 ? Math.Clamp((float) clamped / minSp, 0f, 1f) : 1f;
+            return Color.InterpolateBetween(NeutralColor, NegativeColor, 0.25f + 0.75f * ratio);
+        }
+
+        return NeutralColor;
     }
 
     private void OnUpdateAlertSprite(Entity<SanityAlertSpriteComponent> ent, ref UpdateAlertSpriteEvent args)
@@ -41,21 +74,7 @@ public sealed partial class SanitySystem : SharedSanitySystem
             sp = Math.Clamp(sanity.Sanity, minSp, maxSp);
         }
 
-        Color bgColor;
-        if (sp > 0)
-        {
-            var ratio = maxSp > 0 ? Math.Clamp((float) sp / maxSp, 0f, 1f) : 1f;
-            bgColor = Color.InterpolateBetween(NeutralColor, PositiveColor, 0.25f + 0.75f * ratio);
-        }
-        else if (sp < 0)
-        {
-            var ratio = minSp < 0 ? Math.Clamp((float) sp / minSp, 0f, 1f) : 1f;
-            bgColor = Color.InterpolateBetween(NeutralColor, NegativeColor, 0.25f + 0.75f * ratio);
-        }
-        else
-        {
-            bgColor = NeutralColor;
-        }
+        var bgColor = GetSanityColor(sp, minSp, maxSp);
 
         if (_sprite.LayerMapTryGet(spriteEnt, AlertVisualLayers.Base, out var baseLayer, false))
             _sprite.LayerSetColor(spriteEnt, baseLayer, bgColor);
