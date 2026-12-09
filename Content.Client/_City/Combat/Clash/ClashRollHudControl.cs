@@ -18,8 +18,6 @@ namespace Content.Client._City.Combat.Clash;
 /// </summary>
 public sealed partial class ClashRollHudControl : PanelContainer
 {
-    private static readonly Color PanelBackground = Color.FromHex("#181922").WithAlpha(0.92f);
-    private static readonly Color OuterBorderColor = Color.FromHex("#5a5d72");
     private static readonly Color CardBackground = Color.FromHex("#11121a").WithAlpha(0.88f);
     private static readonly Color RollingColor = Color.White;
     private static readonly Color WinColor = Color.FromHex("#ffd34d");
@@ -40,20 +38,21 @@ public sealed partial class ClashRollHudControl : PanelContainer
         Visible = false;
 
         var cache = IoCManager.Resolve<IResourceCache>();
-        var powerFont = cache.GetFont("/Fonts/NotoSans/NotoSans-Bold.ttf", 20);
+        var powerFont = cache.GetFont("/Fonts/NotoSans/NotoSans-Bold.ttf", 16);
         var headerFont = cache.GetFont("/Fonts/NotoSans/NotoSans-Bold.ttf", 11);
         var smallFont = cache.GetFont("/Fonts/NotoSans/NotoSans-Bold.ttf", 10);
+        var frameTexture = cache.GetTexture("/Textures/_City/Interface/Clash/clash_hud_frame.png");
 
-        PanelOverride = new StyleBoxFlat
+        var panelStyle = new StyleBoxTexture
         {
-            BackgroundColor = PanelBackground,
-            BorderColor = OuterBorderColor,
-            BorderThickness = new Thickness(1),
-            ContentMarginLeftOverride = 8,
-            ContentMarginRightOverride = 8,
-            ContentMarginTopOverride = 5,
-            ContentMarginBottomOverride = 5,
+            Texture = frameTexture,
+            ContentMarginLeftOverride = 10,
+            ContentMarginRightOverride = 10,
+            ContentMarginTopOverride = 7,
+            ContentMarginBottomOverride = 7,
         };
+        panelStyle.SetPatchMargin(StyleBox.Margin.All, 12);
+        PanelOverride = panelStyle;
 
         _leftSide = new SidePanel(powerFont, headerFont, smallFont);
         _rightSide = new SidePanel(powerFont, headerFont, smallFont);
@@ -253,8 +252,8 @@ public sealed partial class ClashRollHudControl : PanelContainer
                 BorderThickness = new Thickness(1.5f),
                 ContentMarginLeftOverride = 8,
                 ContentMarginRightOverride = 8,
-                ContentMarginTopOverride = 4,
-                ContentMarginBottomOverride = 4,
+                ContentMarginTopOverride = 2,
+                ContentMarginBottomOverride = 2,
             };
             PanelOverride = _borderStyle;
 
@@ -295,6 +294,20 @@ public sealed partial class ClashRollHudControl : PanelContainer
 
             _coinRow = new ClashCoinRowControl();
 
+            var rollRow = new BoxContainer
+            {
+                Orientation = BoxContainer.LayoutOrientation.Horizontal,
+                HorizontalAlignment = HAlignment.Center,
+                VerticalAlignment = VAlignment.Center,
+                SeparationOverride = 6,
+                MouseFilter = MouseFilterMode.Ignore,
+                Children =
+                {
+                    powerRow,
+                    _coinRow,
+                },
+            };
+
             _gritLabel = CreateLabel(smallFont, WinColor);
             _penaltyLabel = CreateLabel(smallFont, LoseColor);
             _modifierRow = new BoxContainer
@@ -315,13 +328,12 @@ public sealed partial class ClashRollHudControl : PanelContainer
             {
                 Orientation = BoxContainer.LayoutOrientation.Vertical,
                 HorizontalAlignment = HAlignment.Center,
-                SeparationOverride = 2,
+                SeparationOverride = 1,
                 MouseFilter = MouseFilterMode.Ignore,
                 Children =
                 {
                     headerRow,
-                    powerRow,
-                    _coinRow,
+                    rollRow,
                     _modifierRow,
                 },
             };
@@ -456,6 +468,9 @@ public sealed partial class ClashRollHudControl : PanelContainer
     {
         [Dependency] private IGameTiming _timing = default!;
 
+        private const float CoinScale = 0.85f;
+        private const float RowHeight = 22f;
+
         private readonly ClashCoinDrawer _drawer = new();
         private ClashRollComponent? _roll;
         private int _lastSlots = -1;
@@ -465,7 +480,8 @@ public sealed partial class ClashRollHudControl : PanelContainer
             IoCManager.InjectDependencies(this);
             MouseFilter = MouseFilterMode.Ignore;
             HorizontalAlignment = HAlignment.Center;
-            MinSize = new Vector2(88, 28);
+            VerticalAlignment = VAlignment.Center;
+            MinSize = new Vector2(68, RowHeight);
         }
 
         public void SetRoll(ClashRollComponent roll)
@@ -474,8 +490,8 @@ public sealed partial class ClashRollHudControl : PanelContainer
             if (roll.StartCoins != _lastSlots)
             {
                 _lastSlots = roll.StartCoins;
-                var width = Math.Max(88f, roll.StartCoins * (ClashCoinDrawer.BaseCoinSpacing + 2f) + 10f);
-                MinSize = new Vector2(width, 28);
+                var width = Math.Max(68f, roll.StartCoins * (ClashCoinDrawer.BaseCoinSpacing * CoinScale + 2f) + 6f);
+                MinSize = new Vector2(width, RowHeight);
             }
         }
 
@@ -492,8 +508,8 @@ public sealed partial class ClashRollHudControl : PanelContainer
                 return;
 
             var curTime = _timing.CurTime;
-            var center = new Vector2(PixelWidth / 2f, PixelHeight * 0.62f);
-            var scale = UIScale;
+            var center = new Vector2(PixelWidth / 2f, PixelHeight * 0.56f);
+            var scale = UIScale * CoinScale;
 
             if (_roll.DamageRollCount > 0)
             {

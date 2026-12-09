@@ -1,0 +1,165 @@
+- type: entity
+  name: admin throngler
+  suffix: Admin
+  parent: BaseSword
+  id: CityAdminThrongler
+  description: An admin clash blade wielding the Throngler's form and inflicting every combat status effect.
+  components:
+  - type: Sprite
+    sprite: Objects/Weapons/Melee/Throngler2.rsi
+  - type: MeleeWeapon
+    attackRate: 1.0
+    damage:
+      types:
+        Slash: 20
+    soundHit:
+      path: /Audio/Weapons/bladeslice.ogg
+  - type: Item
+    size: Ginormous
+    sprite: Objects/Weapons/Melee/Throngler-in-hand.rsi
+    shape:
+    - 0,0,3,3
+    - 1,4,2,6
+    storedRotation: -45
+  - type: DisarmMalus
+  - type: ClashWeapon
+    basePower: 10
+    coinPower: 10
+    coinCount: 10
+    maxDamage:
+      types:
+        Slash: 20
+    windupDuration: 0.45
+    sinAffinity: Wrath
+    clashDamageType: Slash
+    coinStatusEffects:
+      1:
+      - effect: CityStatusEffectBurn
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectBleed
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectRupture
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectSinking
+        amount: 5
+        count: 3
+      2:
+      - effect: CityStatusEffectBurn
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectBleed
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectRupture
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectSinking
+        amount: 5
+        count: 3
+      3:
+      - effect: CityStatusEffectBurn
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectBleed
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectRupture
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectSinking
+        amount: 5
+        count: 3
+      4:
+      - effect: CityStatusEffectBurn
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectBleed
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectRupture
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectSinking
+        amount: 5
+        count: 3
+      5:
+      - effect: CityStatusEffectBurn
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectBleed
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectRupture
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectSinking
+        amount: 5
+        count: 3
+      6:
+      - effect: CityStatusEffectBurn
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectBleed
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectRupture
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectSinking
+        amount: 5
+        count: 3
+      7:
+      - effect: CityStatusEffectBurn
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectBleed
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectRupture
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectSinking
+        amount: 5
+        count: 3
+      8:
+      - effect: CityStatusEffectBurn
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectBleed
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectRupture
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectSinking
+        amount: 5
+        count: 3
+      9:
+      - effect: CityStatusEffectBurn
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectBleed
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectRupture
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectSinking
+        amount: 5
+        count: 3
+      10:
+      - effect: CityStatusEffectBurn
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectBleed
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectRupture
+        amount: 5
+        count: 3
+      - effect: CityStatusEffectSinking
+        amount: 5
+        count: 3

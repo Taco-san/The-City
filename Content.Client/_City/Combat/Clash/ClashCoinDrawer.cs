@@ -169,6 +169,16 @@ public sealed class ClashCoinDrawer
         handle.DrawLine(pos + new Vector2(-size, size), pos + new Vector2(size, -size), color);
     }
 
+    public void DrawStaticCoin(
+        DrawingHandleScreen handle,
+        Vector2 center,
+        float radius,
+        Color fill,
+        Color edge)
+    {
+        DrawCoin(handle, center, radius, 1f, fill, edge);
+    }
+
     private void DrawCoin(
         DrawingHandleScreen handle,
         Vector2 center,

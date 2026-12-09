@@ -9,6 +9,7 @@ using Robust.Client.Player;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controllers;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Client._City.Combat.Clash;
@@ -23,15 +24,19 @@ public sealed partial class ClashStanceHudController : UIController, IOnStateEnt
     [Dependency] private IInputManager _input = default!;
     [Dependency] private IPlayerManager _player = default!;
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IPrototypeManager _prototypes = default!;
+    [Dependency] private IComponentFactory _components = default!;
 
     [UISystemDependency] private readonly HandsSystem? _hands = default;
     [UISystemDependency] private readonly SharedClashStanceSystem? _stances = default;
 
     private BoxContainer? _rootContainer;
+    private ClashCoinEffectHudControl? _effectHud;
     private ClashStanceHudControl? _hud;
     private ClashRollHudControl? _clashHud;
 
     private EntityUid? _lastEntity;
+    private EffectiveClashStats? _lastStats;
     private LocId? _lastStanceName;
     private int _lastStanceIndex;
     private int _lastStanceCount;
@@ -67,7 +72,13 @@ public sealed partial class ClashStanceHudController : UIController, IOnStateEnt
         if (container == null)
             return;
 
-        _hud ??= new ClashStanceHudControl();
+        if (_hud == null)
+        {
+            _hud = new ClashStanceHudControl();
+            _hud.OnCoinHoverChanged += HandleCoinHoverChanged;
+        }
+
+        _effectHud ??= new ClashCoinEffectHudControl(_entities, _prototypes, _components);
         _clashHud ??= new ClashRollHudControl();
 
         if (_rootContainer == null)
@@ -78,6 +89,12 @@ public sealed partial class ClashStanceHudController : UIController, IOnStateEnt
                 HorizontalAlignment = Control.HAlignment.Center,
                 MouseFilter = Control.MouseFilterMode.Ignore,
             };
+        }
+
+        if (_effectHud.Parent != _rootContainer)
+        {
+            _effectHud.Orphan();
+            _rootContainer.AddChild(_effectHud);
         }
 
         if (_hud.Parent != _rootContainer)
@@ -107,13 +124,33 @@ public sealed partial class ClashStanceHudController : UIController, IOnStateEnt
 
     private void UnmountHud()
     {
+        _hud?.ClearHover();
+        if (_effectHud != null)
+            _effectHud.Visible = false;
         _rootContainer?.Orphan();
         ResetCache();
+    }
+
+    private void HandleCoinHoverChanged(int? coinIndex)
+    {
+        if (_effectHud == null)
+            return;
+
+        if (coinIndex is { } index && _lastStats is { } stats && _hud is { Visible: true })
+        {
+            _effectHud.UpdateCoin(stats, index);
+            _effectHud.Visible = true;
+        }
+        else
+        {
+            _effectHud.Visible = false;
+        }
     }
 
     private void ResetCache()
     {
         _lastEntity = null;
+        _lastStats = null;
         _lastStanceName = null;
         _lastStanceIndex = -1;
         _lastStanceCount = -1;
@@ -143,9 +180,13 @@ public sealed partial class ClashStanceHudController : UIController, IOnStateEnt
         {
             if (_hud != null && (_lastVisible || _hud.Visible))
             {
+                _hud.ClearHover();
                 _hud.Visible = false;
                 ResetCache();
             }
+
+            if (_effectHud != null && _effectHud.Visible)
+                _effectHud.Visible = false;
 
             if (_clashHud != null)
             {
@@ -163,9 +204,13 @@ public sealed partial class ClashStanceHudController : UIController, IOnStateEnt
         {
             if (_lastVisible && _hud != null)
             {
+                _hud.ClearHover();
                 _hud.Visible = false;
                 ResetCache();
             }
+
+            if (_effectHud != null && _effectHud.Visible)
+                _effectHud.Visible = false;
             return;
         }
 
@@ -189,6 +234,7 @@ public sealed partial class ClashStanceHudController : UIController, IOnStateEnt
         }
 
         _lastEntity = held;
+        _lastStats = stats;
         _lastStanceName = stats.StanceName;
         _lastStanceIndex = stats.ActiveStanceIndex;
         _lastStanceCount = stats.StanceCount;

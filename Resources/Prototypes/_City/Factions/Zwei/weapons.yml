@@ -2,7 +2,7 @@
 # Placeholder sprites use vanilla claymore.rsi; swap Sprite/Item/Clothing paths when custom .rsi art is ready.
 
 - type: entity
-  name: Zwei greatsword
+  name: zwiehander
   parent: BaseSword
   id: CityWeaponZweiGreatsword
   description: A heavy broad-bladed greatsword issued to Zwei Association Fixers, balanced for steadfast defense and sweeping counterattacks.

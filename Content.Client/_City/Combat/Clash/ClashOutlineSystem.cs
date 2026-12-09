@@ -22,7 +22,10 @@ public sealed partial class ClashOutlineSystem : EntitySystem
 
     private const string ClashOutlinePostShaderId = "city-clash-outline";
     private static readonly ProtoId<ShaderPrototype> OutlineShaderProto = "SelectionOutlineInrange";
-    private const float DesiredOutlineThickness = 1.5f;
+    private const float DesiredOutlineThickness = 0.5f;
+    private const float OutlineDarkenFactor = 0.55f;
+    private const float OutlineAlpha = 0.45f;
+    private const float NeutralOutlineAlpha = 0.35f;
 
     private ShaderInstance? _selfShader;
     private ShaderInstance? _allyShader;
@@ -153,8 +156,13 @@ public sealed partial class ClashOutlineSystem : EntitySystem
     private ShaderInstance CreateShader(ClashRelation relation)
     {
         var shader = _prototype.Index(OutlineShaderProto).InstanceUnique();
-        var color = ClashVisualHelper.GetRelationColor(relation)
-            .WithAlpha(relation == ClashRelation.Neutral ? 0.85f : 0.95f);
+        var baseColor = ClashVisualHelper.GetRelationColor(relation);
+        var alpha = relation == ClashRelation.Neutral ? NeutralOutlineAlpha : OutlineAlpha;
+        var color = new Color(
+            baseColor.R * OutlineDarkenFactor,
+            baseColor.G * OutlineDarkenFactor,
+            baseColor.B * OutlineDarkenFactor,
+            alpha);
         shader.SetParameter("outline_color", color);
         shader.SetParameter("outline_fullbright", true);
         shader.SetParameter("outline_width", DesiredOutlineThickness);

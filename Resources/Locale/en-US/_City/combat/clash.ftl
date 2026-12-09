@@ -20,6 +20,12 @@ city-clash-hud-key-hint = [{$key}]
 city-clash-hud-base = Base {$value}
 city-clash-hud-coin = Coin +{$value}
 city-clash-hud-max-coins = Coins {$value}
+city-clash-hud-coin-effect-title = Coin {$index}
+city-clash-hud-coin-effect-none = No status effects
+city-clash-hud-coin-effect-entry = {$name}: +{$amount} ({$count} Count)
+city-clash-hud-coin-effect-heads = Heads: +{$amount} ({$count} Count)
+city-clash-hud-coin-effect-tails = Tails: +{$amount} ({$count} Count)
+city-clash-hud-coin-effect-immediate = (Immediate)
 city-clash-examine-stance = Stance: [color=#f2c14e]{$stance}[/color]
 city-clash-examine-stats = Clash Power: Base [color=white]{$base}[/color] | Coin [color=#f2c14e]+{$coin}[/color] | Coins [color=white]{$coins}[/color]
 city-clash-full = Clash Full!
