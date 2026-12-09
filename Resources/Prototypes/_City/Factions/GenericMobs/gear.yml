@@ -39,17 +39,6 @@
     priority: 10
 
 - type: entity
-  parent: BasePDA
-  id: CityGrade9FixerPDA
-  name: Grade 9 Fixer PDA
-  description: A scratched low-end PDA issued to Grade 9 Fixers.
-  components:
-  - type: Pda
-    id: CityGrade9FixerIDCard
-  - type: PdaBorderColor
-    borderColor: "#5C6B78"
-
-- type: entity
   parent: ClothingOuterCoatDetective
   id: CityClothingOuterGrade9FixerCoat
   name: Grade 9 Fixer coat

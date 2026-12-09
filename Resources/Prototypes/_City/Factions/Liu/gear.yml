@@ -26,17 +26,6 @@
     priority: 10
 
 - type: entity
-  parent: BasePDA
-  id: CityLiuFixerPDA
-  name: Liu Fixer PDA
-  description: A crimson-trimmed PDA issued to Liu Association Fixers.
-  components:
-  - type: Pda
-    id: CityLiuIDCard
-  - type: PdaBorderColor
-    borderColor: "#A62B1F"
-
-- type: entity
   parent: EncryptionKey
   id: CityEncryptionKeyLiu
   name: Liu encryption key

@@ -25,7 +25,7 @@
     gloves: ClothingHandsGlovesCombat
     back: ClothingBackpack
     ears: CityClothingHeadsetLiu
-    id: CityLiuFixerPDA
+    id: CityLiuIDCard
   inhand:
   - CityWeaponLiuGauntlets
 

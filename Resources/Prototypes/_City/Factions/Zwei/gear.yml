@@ -7,16 +7,11 @@
   name: Zwei Fixer ID card
   components:
   - type: Sprite
-    layers:
-    - state: default
-    - state: stripe_top
-      color: "#3A6EA5"
-    - state: stripe_bottom
-      color: "#1E3D5C"
-    - sprite: _City/Interface/Factions/zwei.rsi
-      offset: -0.09375, 0.0625
-      state: zwei_fixer_2
+    sprite: _City/Objects/Misc/zwei_id.rsi
+    state: icon
+    scale: 0.75, 0.75
   - type: Item
+    sprite: Objects/Misc/id_cards.rsi
     heldPrefix: blue
   - type: PresetIdCard
     job: CityZweiFixer
@@ -24,17 +19,6 @@
     faction: CityFactionZwei
     rank: city-zwei-rank-fixer
     priority: 10
-
-- type: entity
-  parent: BasePDA
-  id: CityZweiFixerPDA
-  name: Zwei Fixer PDA
-  description: A reinforced blue-trimmed PDA issued to Zwei Association Fixers.
-  components:
-  - type: Pda
-    id: CityZweiIDCard
-  - type: PdaBorderColor
-    borderColor: "#2B5B84"
 
 - type: entity
   parent: EncryptionKey
