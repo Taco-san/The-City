@@ -58,13 +58,16 @@
   name: Zwei Fixer uniform
   description: A crisp blue formal uniform worn by Zwei Association Fixers beneath their overcoat.
 
-# Swap Sprite and Clothing sprite paths here when custom Zwei coat .rsi art is added.
 - type: entity
   parent: ClothingOuterCoatDetectiveLoadoutGrey
   id: CityClothingOuterZweiCoat
   name: Zwei Fixer coat
   description: A heavy armored overcoat worn by Zwei Association Fixers on patrol and guard duty.
   components:
+  - type: Sprite
+    sprite: _City/Clothing/OuterClothing/Coats/zwei_coat.rsi
+  - type: Clothing
+    sprite: _City/Clothing/OuterClothing/Coats/zwei_coat.rsi
   - type: CityFactionBadge
     faction: CityFactionZwei
     priority: 0
